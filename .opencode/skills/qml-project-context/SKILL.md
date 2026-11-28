@@ -37,11 +37,9 @@ incorporar otros modelos QML sin rehacer las capas comunes.
 ## Estado actual del código (27 de noviembre de 2026)
 
 La fuente de verdad viva del estado y el mapa completo de archivos es `AGENTS.md`
-junto con `docs/TFG-technical-log.md` (secciones 30-41). Resumen operativo:
+junto con `docs/TFG-technical-log.md` (secciones 30-42). Resumen operativo:
 
-- **Suite completa:** **180 pruebas OK** (27-nov-2026, árbol sucio basado en
-  `b5abe03`, `QT_QPA_PLATFORM=offscreen`, Python 3.14.3; `compileall` OK).
-  Validación en CPython 3.10.13 (`.venv-py310`) pendiente.
+- **Suite completa:** **197 pruebas OK** (28-nov-2026, árbol sucio basado en `60d870c`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42, 44 y 45 del log; la versión de parche 3.10.13 sigue sin validarse); `compileall` OK en ambos entornos.
 - **Línea variacional (evaluada en simulación):** `src/fast_qcnn.py` (simulador
   NumPy vectorizado ~76× más rápido, error < 1e-10 frente a Qibo) y
   `src/variational_training.py` (GD, Adam, SPSA y secuencial tipo Rotosolve/NFT;
@@ -61,8 +59,10 @@ junto con `docs/TFG-technical-log.md` (secciones 30-41). Resumen operativo:
 - **QML Workbench (implementado y validado):** aplicación de escritorio PySide6
   con patrón MVC en `src/workbench/` (`model/` y `controller/` sin Qt; solo
   `view/` importa PySide6), paridad verificada con la fase C y soporte para las
-  tres arquitecturas (`tests/test_workbench.py`, 18 pruebas;
-  `docs/workbench/README.md`).
+  tres arquitecturas (`tests/test_workbench.py`, 30 pruebas;
+  `docs/workbench/README.md`). Varios proyectos en pestañas, estimación de
+  tiempos de simulación y de hardware supuesto (`src/runtime_estimation.py`,
+  `tests/test_runtime_estimation.py`) y cancelación a mitad de paso.
 - **Preparación BSC / MareNostrum5-Ona (implementado y validado en simulación /
   mocks; sin QPU):** `src/hardware_cost.py`, `src/transpilation.py` (con
   `compact=False` para índices físicos reales), `src/hardware_execution.py`
@@ -158,7 +158,9 @@ equivalentes.
   `scikit-learn==1.6.1`) y añade `PySide6==6.12.0` para Workbench.
 - Entorno local verificado: `qml_env\Scripts\python.exe` (Python 3.14.3,
   Qibo 0.1.11, NumPy 2.5.3, SciPy 1.18.1, Torch 2.14.0, scikit-learn 1.9.1,
-  PySide6, Matplotlib, NetworkX). No valida CPython 3.10.13 (pendiente en
-  `.venv-py310`).
+  PySide6, Matplotlib, NetworkX). No usa los pins objetivo.
+- Entorno de pins objetivo: `.venv-py310\Scripts\python.exe`, CPython 3.10.11
+  (no 3.10.13), con todos los pins de `requirements.txt` y sin `qililab`; suite
+  completa OK el 28-nov-2026.
 - El tipado usa `from __future__ import annotations` y es compatible con
   Python 3.10+. No instalar ni modificar dependencias sin aprobación.

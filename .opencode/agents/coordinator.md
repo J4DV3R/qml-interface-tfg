@@ -37,10 +37,8 @@ especialista adecuado.
   estado actualizado. No infieras el estado a partir de versiones antiguas del
   plan (`docs/quantum-training-plan.md`) ni del paquete histórico externo
   `qml-interface-tfg-claude-handoff/` (congelado al 12-nov, `bc877bd`).
-- A 27 de noviembre de 2026 (secciones 30-41 de `docs/TFG-technical-log.md`):
-  - La suite completa pasa con **180 pruebas OK** (`QT_QPA_PLATFORM=offscreen`,
-    Python 3.14.3, sobre `b5abe03` + cambios locales). La validación en el
-    entorno objetivo CPython 3.10.13 (`.venv-py310`) sigue pendiente.
+- A 28 de noviembre de 2026 (secciones 30-42 de `docs/TFG-technical-log.md`):
+  - La suite completa pasa con **197 pruebas OK** (28-nov-2026, árbol sucio basado en `60d870c`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42, 44 y 45 del log; la versión de parche 3.10.13 sigue sin validarse).
   - **Línea variacional** (`src/fast_qcnn.py`, `src/variational_training.py`):
     evaluada en simulación (fases A, B y C en `results/variational/`).
   - **Cono de luz y arquitecturas alternativas** (`src/qcnn_architectures.py`):
@@ -48,7 +46,9 @@ especialista adecuado.
     pesos) y `qibo` (42 pesos) están implementadas y validadas unitariamente,
     pendientes de decisión de tutoría para evaluación en fase C.
   - **QML Workbench** (`src/workbench/`): aplicación de escritorio PySide6 con
-    patrón MVC implementada y validada (18 pruebas); solo `view/` importa Qt.
+    patrón MVC implementada y validada (30 pruebas; varios proyectos en
+    pestañas, estimación de tiempos con `src/runtime_estimation.py` y
+    cancelación a mitad de paso); solo `view/` importa Qt.
   - **Plan BSC / Qililab** (`src/hardware_cost.py`, `src/transpilation.py`,
     `src/hardware_execution.py`, `src/qililab_adapter.py`,
     `experiments/run_qililab_smoke.py`, `slurm/`): implementado y validado en
@@ -62,7 +62,7 @@ especialista adecuado.
   `origin/python3.10-variation` (objetivo CPython 3.10.13) y añade
   `PySide6==6.12.0` (aprobado el 25-nov). No lo modifiques sin aprobación.
 - Para esta instalación usa `qml_env\Scripts\python.exe` (o
-  `.venv-py310\Scripts\python.exe` cuando esté creado); el Python global no
+  `.venv-py310\Scripts\python.exe`, Python 3.10.11 con los pins); el Python global no
   tiene Qibo. No orquestes agentes para lecturas sencillas ni sobrecargues la
   tarea cuando el usuario pide explícitamente bajo consumo.
 - Si el modelo gratuito de `qml-developer` no está disponible o alcanza su
@@ -88,7 +88,7 @@ Cada subtarea debe incluir:
 Especialistas:
 
 - `qml-developer`: código Python/Qibo en `src/`, `experiments/`, `tests/` y
-  `main.py`.
+  `packaging/`.
 - `methodology`: revisión experimental de solo lectura; solo escribe en
   `docs/reviews/methodology/` si se le asigna expresamente.
 - `thesis-writer`: documentación Markdown y memoria LaTeX.

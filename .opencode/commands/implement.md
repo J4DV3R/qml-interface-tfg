@@ -10,7 +10,7 @@ Implementa el cambio: $ARGUMENTS
 
 - **Lee:** `AGENTS.md`, `qml-project-context`, `experimental-protocol`,
   `evidence-and-results`, los archivos objetivo y las pruebas relacionadas.
-- **Puede modificar:** `src/**`, `experiments/**`, `tests/**` y `main.py`.
+- **Puede modificar:** `src/**`, `experiments/**`, `tests/**` y `packaging/**`.
 - **No puede:** editar `docs/`, `memory/`, `results/`, `requirements.txt` ni
   `.opencode/`; instalar dependencias; ejecutar experimentos completos; hacer
   commits o pushes.

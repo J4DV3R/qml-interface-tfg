@@ -12,7 +12,7 @@ Redacta: $ARGUMENTS
   JSON de resultados, la configuración, el protocolo, el registro técnico y los
   capítulos afectados.
 - **Puede modificar:** `docs/**`, `memory/**` y `README.md`, salvo
-  `docs/quantum-training-plan.md`, `docs/opencode-orchestration-setup.txt`,
+  `docs/quantum-training-plan.md`,
   `docs/reviews/methodology/**`, PDFs y artefactos de compilación.
 - **No puede:** editar código, pruebas, experimentos, JSON de origen,
   configuración de OpenCode ni dependencias; inventar datos o citas.

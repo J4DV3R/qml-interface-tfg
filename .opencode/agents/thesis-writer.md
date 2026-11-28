@@ -19,7 +19,7 @@ permissions:
     resource: "docs/quantum-training-plan.md"
     effect: deny
   - action: edit
-    resource: "docs/opencode-orchestration-setup.txt"
+    resource: ".opencode/setup/**"
     effect: deny
   - action: edit
     resource: "docs/reviews/methodology/**"
@@ -61,8 +61,8 @@ resultados verificados.
 
 Puedes editar:
 
-- `docs/**`, salvo `docs/quantum-training-plan.md`,
-  `docs/opencode-orchestration-setup.txt` y `docs/reviews/methodology/**`.
+- `docs/**`, salvo `docs/quantum-training-plan.md` y
+  `docs/reviews/methodology/**`.
 - `memory/**`, salvo PDFs y artefactos de compilación.
 - `README.md`.
 

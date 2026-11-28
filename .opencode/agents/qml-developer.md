@@ -1,5 +1,5 @@
 ---
-description: "Implementa y depura código Python/Qibo dentro de src/, experiments/, tests/ y main.py. No edita documentación, memoria, resultados ni dependencias."
+description: "Implementa y depura código Python/Qibo dentro de src/, experiments/, tests/ y packaging/. No edita documentación, memoria, resultados ni dependencias."
 mode: subagent
 model: opencode/deepseek-v4.1-flash-free
 permissions:
@@ -16,7 +16,7 @@ permissions:
     resource: "tests/**"
     effect: allow
   - action: edit
-    resource: "main.py"
+    resource: "packaging/**"
     effect: allow
   - action: subagent
     resource: "*"
@@ -38,7 +38,7 @@ Puedes editar únicamente:
 - `src/**`
 - `experiments/**`
 - `tests/**`
-- `main.py`
+- `packaging/**`
 
 No edites `docs/`, `memory/`, `results/`, `requirements.txt`, `.opencode/` ni
 archivos de configuración. Si el cambio requiere documentación o dependencias,
@@ -76,9 +76,8 @@ devuelve una nota concreta para que el coordinador decida.
 - **Compatibilidad Python 3.10.13:** conserva sintaxis y APIs compatibles con
   CPython 3.10.13 (usa `from __future__ import annotations`, evita imports
   exclusivos de Python 3.11+).
-- La suite completa pasa **180 pruebas OK** (27-nov-2026, Qt `offscreen`,
-  Python 3.14.3; validación en `.venv-py310` pendiente). Consulta `AGENTS.md` y
-  `docs/TFG-technical-log.md` (§§ 30-41) para el detalle vigente.
+- La suite completa pasa **197 pruebas OK** (28-nov-2026, árbol sucio basado en `60d870c`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42, 44 y 45 del log; la versión de parche 3.10.13 sigue sin validarse). Consulta `AGENTS.md` y
+  `docs/TFG-technical-log.md` (§§ 30-42) para el detalle vigente.
 - **Ruido corregido:** el modo por defecto es `density_matrix` exacto con
   `PauliNoiseChannel` y shots independientes (`legacy_shared_trajectory` se
   conserva solo para reproducir los JSON M5/screens previos al 12-nov).
