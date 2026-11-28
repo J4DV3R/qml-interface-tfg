@@ -1,3 +1,39 @@
 \chapter{Manual de usuario}
 
-\pending{Incluir instrucciones ilustradas para crear un experimento, seleccionar dataset y modelo, configurar la ejecución, consultar el progreso y analizar resultados.}
+Este manual describe QML Workbench. La guía de referencia, que se mantiene al día con la aplicación, es \texttt{docs/workbench/README.md}.
+
+\section{Abrir la aplicación}
+La aplicación se abre con doble clic en \texttt{QML Workbench.exe} o con \texttt{python -m src.workbench}. Se carga la plantilla «Clasificación QML»: Dataset $\rightarrow$ QML $\rightarrow$ Procesado de resultados $\rightarrow$ Resultados. Si no hay ningún proyecto abierto, la página de inicio ofrece tres opciones: crear un proyecto desde una plantilla, crear un proyecto vacío o abrir uno guardado.
+
+\section{Crear y configurar un experimento}
+\begin{enumerate}
+  \item Seleccionar el nodo \textbf{Dataset} y elegir Iris binario, Breast Cancer o un CSV con una columna de etiqueta.
+  \item Seleccionar el nodo \textbf{QML} y fijar:
+  \begin{itemize}
+    \item los porcentajes de la partición y la semilla;
+    \item la reducción PCA;
+    \item la arquitectura, la codificación y el optimizador;
+    \item los pasos y el tipo de ejecución: exacta, con shots o con ruido.
+  \end{itemize}
+  Los cambios válidos se aplican al momento; los errores se muestran en el propio formulario.
+  \item Consultar el panel \textbf{Tiempo estimado}, que indica la duración de la simulación en el equipo y el coste supuesto en el hardware Ona, antes de ejecutar.
+\end{enumerate}
+
+\section{Ejecutar y seguir el progreso}
+El flujo se ejecuta con «Ejecutar flujo» o con F5. Cada nodo muestra su estado y su progreso, con el tiempo restante estimado. La ejecución se cancela con Esc: la operación en curso se interrumpe a mitad de paso y el botón muestra «Deteniendo» hasta que termina. Solo se vuelve a calcular lo que ha cambiado.
+
+\section{Analizar y exportar resultados}
+Al terminar, los paneles inferiores muestran:
+\begin{itemize}
+  \item la accuracy por partición frente a las referencias clásicas;
+  \item la tabla de métricas;
+  \item las curvas de entrenamiento;
+  \item las matrices de confusión;
+  \item el registro de la ejecución.
+\end{itemize}
+Con doble clic en el nodo \textbf{Resultados} se abre el informe completo. El nodo Resultados también puede exportar el informe a JSON (completo, con predicciones por muestra) o a CSV (métricas y referencias, en formato de Excel en español).
+
+\section{Varios proyectos}
+Cada proyecto se abre en una pestaña. El menú contextual de las pestañas permite cerrar una, las demás o todas. Antes de cerrar un proyecto con cambios sin guardar, la aplicación pregunta. Los proyectos se guardan como archivos \texttt{.qmlflow}.
+
+\pending{Añadir capturas de pantalla de cada paso.}

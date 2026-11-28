@@ -1,27 +1,122 @@
 \chapter{Informes de seguimiento}
 
-\pending{Este capítulo debe recoger la evolución real del trabajo. Cada informe debe incluir fecha, objetivos, trabajo realizado, resultados, incidencias, decisiones y tareas pendientes.}
+Este capítulo recoge la evolución real del trabajo a partir del log técnico (\texttt{docs/TFG-technical-log.md}, cuyas secciones se citan entre paréntesis), del historial de Git y de los resúmenes para la tutoría.
 
 \section{Informe inicial}
-\pending{Documentar la definición del problema, alcance inicial y decisión de comenzar por la QCNN.}
+\textbf{Fecha:} finales de septiembre de 2026.
+\begin{itemize}
+  \item \textbf{Objetivo:} empezar la plataforma por su primer algoritmo, una QCNN sobre Qibo, para fijar con un caso concreto los requisitos del motor experimental.
+  \item \textbf{Trabajo realizado:} codificación de datos clásicos, capa de convolución, pooling y un primer modelo.
+  \item \textbf{Decisión:} validar el motor antes de construir ninguna interfaz gráfica (sección~2).
+\end{itemize}
 
 \section{Informe de revisión del prototipo}
-\pending{Documentar los defectos iniciales y las correcciones del modelo y del circuito.}
+\textbf{Fecha:} 1 de octubre de 2026 (secciones 2--7).
+\begin{itemize}
+  \item \textbf{Defectos encontrados:}
+  \begin{itemize}
+    \item los pesos se convertían a NumPy y se rompía el grafo de autograd;
+    \item la salida era una amplitud concreta y no un observable;
+    \item el pooling se describía como eliminación física de qubits;
+    \item no había pruebas automáticas.
+  \end{itemize}
+  \item \textbf{Correcciones:}
+  \begin{itemize}
+    \item codificaciones angular y de fase con validación de entradas;
+    \item filtros convolucionales compartidos;
+    \item pooling lógico documentado;
+    \item salida $\langle Z\rangle$ con gradiente por parameter-shift;
+    \item primera batería de pruebas.
+  \end{itemize}
+\end{itemize}
 
 \section{Informe del motor experimental}
-\pending{Documentar la separación entre datos, ejecución, entrenamiento, métricas y resultados.}
+\textbf{Fecha:} 6 de octubre de 2026 (secciones 8--16).
+\begin{itemize}
+  \item \textbf{Trabajo realizado:} se separaron la configuración de ejecución (exacta, shots o ruido), el entrenamiento, los datos, las métricas y la referencia clásica.
+  \item \textbf{Pipeline de datos:} se añadió un pipeline genérico de particionado estratificado con normalización ajustada en train.
+  \item \textbf{Scripts:} se crearon los primeros scripts de experimentación y el protocolo experimental.
+\end{itemize}
 
 \section{Informe de validación}
-\pending{Documentar pruebas, semillas, convergencia y decisiones metodológicas.}
+\textbf{Fecha:} octubre de 2026 (secciones 17--19).
+\begin{itemize}
+  \item \textbf{Resultado intermedio en Iris:} validó el flujo, pero no la convergencia (sección~7.4).
+  \item \textbf{Coste del ruido:} el ruido de Qibo multiplicaba el tiempo por más de 20.
+  \item \textbf{Decisión:} hacer un diagnóstico de convergencia exacta antes de cualquier barrido con ruido.
+\end{itemize}
 
 \section{Informe del dataset mayor}
-\pending{Documentar PCA, experimentos exactos, codificaciones y baseline.}
+\textbf{Fecha:} octubre de 2026 (sección~20).
+\begin{itemize}
+  \item \textbf{Trabajo realizado:} se cerró la primera versión experimental con Breast Cancer: PCA ajustado en train, convergencia exacta hasta 30 épocas, tres semillas por codificación y regresión logística.
+  \item \textbf{Limitación:} con tres semillas no se pudo afirmar ninguna diferencia entre codificaciones.
+  \item \textbf{Archivo:} los resultados se archivaron como históricos y congelados.
+\end{itemize}
+
+\section{Informe del entrenamiento no híbrido y de la auditoría}
+\textbf{Fechas:} 6--12 de noviembre de 2026 (secciones 21--34).
+\begin{itemize}
+  \item \textbf{6 de noviembre:} la tutoría pidió que el ajuste de pesos no dependiera de un optimizador clásico. Se implementó la ruta QGD (M1--M5).
+  \item \textbf{Auditoría independiente:} detectó tres problemas.
+  \begin{itemize}
+    \item la configuración de QGD no movía los pesos;
+    \item algunas pruebas eran vacuas;
+    \item el ruido estaba mal simulado por dos defectos de Qibo~0.1.11.
+  \end{itemize}
+  \item \textbf{12 de noviembre:} se corrigieron esos problemas, se introdujo el simulador vectorizado con la línea variacional y se ejecutaron las fases A, B y C. La fase C reveló que la partición~42 era favorable a la QCNN.
+\end{itemize}
+
+\section{Informe de preparación para hardware}
+\textbf{Fechas:} 20--27 de noviembre de 2026 (secciones 35, 36 y 41).
+\begin{itemize}
+  \item \textbf{Trabajo realizado:} plan de ejecución en el Barcelona Supercomputing Center, transpilador, ejecución por lotes, simulador del dispositivo, mitigación de lectura, adaptador de Qililab y borrador de la solicitud de acceso.
+  \item \textbf{Defectos corregidos el 27 de noviembre:} tres en el adaptador, relativos a los conteos a cero, los qubits físicos y los índices reales.
+  \item \textbf{Piloto en hardware real:} el responsable lo lanzó el 24 de noviembre. Sus resultados aún no están en el repositorio.
+\end{itemize}
 
 \section{Informe de diseño de la aplicación}
-\pending{Documentar decisiones de sistema de información, frontend, backend y persistencia.}
+\textbf{Fechas:} 24--28 de noviembre de 2026 (secciones 37--44).
+\begin{itemize}
+  \item \textbf{24 de noviembre:} hallazgo del cono de luz de \texttt{v1}.
+  \item \textbf{25 de noviembre:} se construyó QML Workbench.
+  \begin{itemize}
+    \item Es una aplicación de escritorio, no web, por ser de un solo usuario y local.
+    \item Usa flujos de nodos y el patrón MVC.
+    \item Guarda los proyectos y los informes en archivos JSON.
+  \end{itemize}
+  \item \textbf{26 de noviembre:} se implementaron las arquitecturas alternativas.
+  \item \textbf{28 de noviembre:}
+  \begin{itemize}
+    \item estimación de tiempos y cancelación a mitad de paso;
+    \item validación en Python~3.10;
+    \item ejecutable de Windows;
+    \item auditoría del patrón MVC, que corrigió cuatro incumplimientos: la vista escribía en el modelo, gestionaba los proyectos, lanzaba hilos y decidía reglas del modelo.
+  \end{itemize}
+\end{itemize}
 
 \section{Informe de integración}
-\pending{Documentar la integración de las capas y los problemas encontrados.}
+\textbf{Fecha:} 28 de noviembre de 2026 (secciones 45 y 46).
+\begin{itemize}
+  \item \textbf{Una sola implementación:} se unificaron los datos, las métricas y las referencias clásicas, que estaban duplicados entre la aplicación y el núcleo. Se comprobó que los resultados no cambian (866 comparaciones idénticas y 132 huellas de partición reproducidas).
+  \item \textbf{Ruta de hardware por arquitectura:} se extendió a las tres arquitecturas.
+  \item \textbf{Limpieza:} se limpió la estructura del repositorio y se dejó un solo estilo de importación.
+  \item \textbf{Decisiones de la tutoría:}
+  \begin{itemize}
+    \item la línea principal es la variacional y QGD queda como opción;
+    \item el requisito de entrenamiento no híbrido se considera resuelto;
+    \item se compararán las arquitecturas;
+    \item el alcance en el BSC se concretará con las ejecuciones.
+  \end{itemize}
+\end{itemize}
 
 \section{Cambios respecto al plan}
-\pending{Comparar planificación inicial y trabajo real, justificando retrasos, cambios de alcance y trabajo futuro.}
+\begin{itemize}
+  \item \textbf{Línea de entrenamiento principal:}
+  \begin{itemize}
+    \item el plan del 6 de noviembre sustituía el entrenamiento híbrido por QGD;
+    \item la línea principal ha terminado siendo la variacional, que es el modelo estándar de ejecución en el hardware actual, y QGD se conserva como opción.
+  \end{itemize}
+  \item \textbf{Trabajo no previsto en el plan inicial:} la preparación para hardware real y el estudio del cono de luz. El segundo cambió el modelo de referencia.
+\end{itemize}
+\pending{Comparar con la planificación inicial y justificar los retrasos y el trabajo futuro cuando se cierre el proyecto.}

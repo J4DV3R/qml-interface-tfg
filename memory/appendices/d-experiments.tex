@@ -1,10 +1,44 @@
 \chapter{Configuraciones y resultados experimentales}
 
 \section{Configuraciones}
-\pending{Incluir configuraciones completas de los experimentos y comandos de reproducción.}
+\begin{center}
+\small
+\begin{tabular}{p{3.2cm}p{10.8cm}}
+\toprule
+Experimento & Configuración y carpeta \\
+\midrule
+Histórico híbrido & QCNN \texttt{v1} con PyTorch y Adam; Iris y Breast Cancer; partición~42. Carpeta \texttt{results/initial-hybrid-adam/}, congelada. \\
+Fase A & Breast Cancer, partición~42, dos codificaciones, rejillas de hiperparámetros por optimizador, 3 semillas y sin test. Carpeta \texttt{results/variational/A-tuning-bc-exact/}. \\
+Fase B & Breast Cancer e Iris, partición~42, semillas de inicialización 19, 23, 29, 31, 37, 41, 43 y 47, ejecución~101, 100 pasos; condiciones exacta, 1000 shots, 1000 shots con ruido ($p=0{,}001$, lectura 0,02) y mismo coste. Carpetas \texttt{results/variational/B-confirm-bc/} y \texttt{B-confirm-iris/}. \\
+Fase C & Particiones 1--10 por conjunto de datos, dos codificaciones, cuatro optimizadores, ocho semillas, exacta, 100 pasos y 1280 entrenamientos. Carpeta \texttt{results/variational/C-partitions/}. \\
+Perfiles QGD & Cinco perfiles exploratorios M5 y cribados S0, G0 y U0. Carpeta \texttt{results/quantum-training/}; no es una evaluación. \\
+Cono de luz & 40 muestras por codificación, semilla 2026, tres arquitecturas. Carpeta \texttt{results/diagnostics/}. \\
+Piloto en seco & Inferencia de un checkpoint en el simulador del dispositivo. Carpeta \texttt{results/hardware/local-pilot/}. \\
+\bottomrule
+\end{tabular}
+\end{center}
+Los hiperparámetros comunes de las fases B y C son: GD $\eta=0{,}5$; Adam $\eta=0{,}1$; SPSA $a=1{,}6$, $c=0{,}1$ y $A=6$; secuencial con una rejilla de 2048 puntos. Los comandos exactos están en el README de cada carpeta y en el campo \texttt{provenance} de cada manifiesto.
 
 \section{Resultados completos}
-\pending{Incluir tablas extensas, métricas por semilla, tiempos y referencias a los JSON del repositorio.}
+Los resultados individuales (un JSON por entrenamiento) y los agregados (\texttt{analysis.json} y \texttt{analysis.md}) están en las carpetas anteriores. Las tablas siguientes son las restantes que genera \texttt{experiments/plot\_variational\_report.py}.
+
+\begin{table}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{../docs/reports/tables/tab_phaseC_patience10.tex}}
+  \caption{Fase C: efecto de una paciencia de 10 pasos, reconstruido a partir del historial.}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{../docs/reports/figures/fig05_phaseC_partition_heatmap.pdf}
+  \caption{Fase C: accuracy de test por partición.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{../docs/reports/figures/fig06_phaseC_forest_vs_adam.pdf}
+  \caption{Fase C: diferencias frente a Adam con intervalos bootstrap.}
+\end{figure}
 
 \section{Logs}
-\pending{Incluir únicamente logs relevantes y explicar su relación con las ejecuciones.}
+Los logs de los experimentos históricos y de los cribados QGD se conservan junto a sus JSON, en las carpetas \texttt{initial-hybrid-adam/} y \texttt{quantum-training/} de \texttt{results/}. Se incluyen los de ejecuciones fallidas, como \texttt{breast-cancer-qcnn-seeds-error.log}. Los de la fase C están en \texttt{results/variational/C-partitions/logs/}. Sirven para comprobar tiempos y fallos, pero ninguna cifra de esta memoria se toma de un log, sino de los JSON.

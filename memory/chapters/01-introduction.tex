@@ -1,26 +1,80 @@
 \chapter{Introducción}
 
 \section{Contexto del proyecto}
-\pending{Presentar la computación cuántica, el aprendizaje automático y el surgimiento del QML como contexto del trabajo.}
+\pending{Presentar la computación cuántica, el aprendizaje automático y el surgimiento del QML como contexto del trabajo. Requiere referencias verificadas en \texttt{bibliography.bib}.}
 
 \section{Motivación}
-\pending{Explicar la necesidad de una plataforma que simplifique la configuración, ejecución, repetición y comparación de experimentos QML.}
+Un experimento de aprendizaje automático cuántico no se reduce a construir un circuito. Hay que preparar los datos sin fugas de información, elegir la codificación, la arquitectura, el optimizador y el modo de ejecución (exacta, con shots o con ruido), fijar las semillas, seleccionar el modelo solo con validation, evaluar test una única vez, compararlo con referencias clásicas y conservar todo ello de forma que otra persona pueda repetirlo. En las primeras etapas de este trabajo cada una de esas decisiones vivía en un script distinto de \texttt{experiments/}, con sus propios argumentos y su propio formato de salida. Repetir o comparar experimentos exigía conocer el código.
+
+La motivación del proyecto es reunir ese ciclo en una plataforma que haga explícitas las decisiones experimentales, impida por diseño los errores metodológicos más habituales y conserve la procedencia de cada resultado. Además, debe ser extensible a algoritmos distintos del primero que se implementa.
 
 \section{Planteamiento del problema}
-\pending{Definir el problema de construir un sistema de información que gestione el ciclo completo de los experimentos, desde los datos hasta la consulta de resultados.}
+El problema consiste en construir un sistema de información que gestione el ciclo completo de un experimento de QML: los datos, el preprocesado ajustado solo con train, la configuración del modelo y de la ejecución, el entrenamiento, la selección del modelo, la evaluación, la persistencia y la consulta de resultados. Debe hacerlo con tres restricciones:
+\begin{itemize}
+  \item que los resultados sean reproducibles y trazables hasta el código, los datos y las semillas que los produjeron;
+  \item que la simulación local y la ejecución en hardware cuántico real compartan el mismo modelo de circuito;
+  \item que incorporar un algoritmo nuevo no obligue a modificar las capas comunes.
+\end{itemize}
 
 \section{Objetivos}
 \subsection{Objetivo general}
-\pending{Redactar el objetivo general de diseñar y desarrollar la plataforma modular de experimentación QML.}
+Diseñar y desarrollar una plataforma modular para la investigación y la experimentación con algoritmos de aprendizaje automático cuántico, con una red neuronal convolucional cuántica (QCNN) como primer algoritmo integrado, que permita configurar, ejecutar, repetir y comparar experimentos de forma reproducible y que prepare su ejecución en hardware cuántico real.
 
 \subsection{Objetivos específicos}
-\pending{Enumerar objetivos relacionados con requisitos, arquitectura, motor QML, QCNN, interfaz, persistencia, reproducibilidad y extensibilidad.}
+\begin{enumerate}
+  \item Analizar los requisitos de un sistema de información para la experimentación QML (capítulo~\ref{chap:analisis}).
+  \item Diseñar una arquitectura modular que separe el núcleo experimental de la aplicación y que, dentro de la aplicación, siga el patrón Modelo-Vista-Controlador.
+  \item Implementar y validar una QCNN de cuatro qubits sobre Qibo, con codificación angular y por fase, y estudiar su estructura (cono de luz) y arquitecturas alternativas.
+  \item Implementar un motor de entrenamiento con varios optimizadores y modos de ejecución (exacto, shots y ruido), con selección del modelo solo en validation.
+  \item Construir una interfaz de escritorio basada en flujos de nodos que permita montar, ejecutar y exportar experimentos sin programar.
+  \item Garantizar la reproducibilidad: particiones identificadas por huellas, semillas separadas, procedencia del código y pruebas automáticas.
+  \item Evaluar la QCNN con un protocolo pre-registrado frente a referencias clásicas, informando de su incertidumbre.
+  \item Preparar la ejecución en hardware cuántico real del Barcelona Supercomputing Center (transpilación, ejecución por lotes, mitigación de lectura y estimación de costes).
+  \item Diseñar la plataforma para que admita nuevos algoritmos, nodos y plantillas sin modificar las capas comunes.
+\end{enumerate}
 
 \section{Alcance}
-\pending{Distinguir las funcionalidades implementadas, diseñadas, previstas y fuera del alcance de cada versión.}
+\label{sec:alcance}
+A 28 de noviembre de 2026 el alcance se distribuye así:
+\begin{itemize}
+  \item \textbf{Implementado y validado:}
+  \begin{itemize}
+    \item la QCNN de cuatro qubits con tres arquitecturas (\texttt{v1}, \texttt{v1-param-pool} y \texttt{qibo});
+    \item la línea de entrenamiento variacional (GD, Adam, SPSA y un optimizador secuencial), que es la principal;
+    \item la ruta de entrenamiento QGD, que queda como opción de la plataforma;
+    \item el pipeline de datos sin fugas;
+    \item la aplicación de escritorio QML Workbench;
+    \item el ejecutable de Windows;
+    \item la preparación para hardware, validada en simulación y con simulaciones de Qililab en memoria.
+  \end{itemize}
+  \item \textbf{Evaluado en simulación:} la línea variacional con la arquitectura \texttt{v1} (fases A, B y C, capítulo~\ref{chap:experimentacion}).
+  \item \textbf{Previsto:}
+  \begin{itemize}
+    \item la comparación de arquitecturas con el protocolo de la fase C (fase D);
+    \item las ejecuciones en el hardware MareNostrum5-Ona;
+    \item un segundo algoritmo QML, todavía por decidir.
+  \end{itemize}
+  \item \textbf{Fuera del alcance:}
+  \begin{itemize}
+    \item la clasificación multiclase;
+    \item la gestión de usuarios;
+    \item la ejecución distribuida o en colas desde la propia aplicación;
+    \item un servidor web.
+  \end{itemize}
+\end{itemize}
 
 \section{Metodología}
-\pending{Describir el desarrollo incremental, la validación experimental, las pruebas automáticas y la gestión reproducible de configuraciones.}
+El trabajo sigue un desarrollo incremental en el que cada incremento se cierra con pruebas automáticas y un registro en el log técnico del repositorio (\texttt{docs/TFG-technical-log.md}). Cada afirmación sobre el estado del proyecto se etiqueta como \emph{propuesta}, \emph{implementada}, \emph{validada} (una prueba concreta superada sobre una revisión concreta) o \emph{evaluada} (un experimento con resultados persistidos y analizados).
+
+Los experimentos siguen un protocolo escrito (\texttt{docs/experimental-protocol.md}):
+\begin{itemize}
+  \item las particiones son estratificadas y su preprocesado se ajusta solo con train;
+  \item el ajuste de hiperparámetros se hace sin tocar test;
+  \item las fases confirmatorias se pre-registran antes de ejecutarse;
+  \item test se evalúa una sola vez;
+  \item las diferencias se informan con intervalos y corrección por comparaciones múltiples.
+\end{itemize}
+Las decisiones de alcance se acuerdan en las tutorías y quedan registradas en los resúmenes para la tutoría de \texttt{docs/}.
 
 \section{Estructura de la memoria}
-\pending{Explicar brevemente el contenido y la relación entre los capítulos.}
+El capítulo~2 presenta los fundamentos y el estado del arte. El capítulo~3 recoge el plan del proyecto y el capítulo~\ref{chap:analisis} el análisis del sistema de información. Los capítulos~5 y~6 describen el diseño y la implementación de la plataforma. El capítulo~\ref{chap:experimentacion} presenta la validación técnica y la evaluación experimental. El capítulo~8 reúne los informes de seguimiento, el capítulo~9 el cierre del proyecto y el capítulo~10 las conclusiones y el trabajo futuro. Los anexos contienen la instalación y la reproducción, los manuales de usuario y de desarrollador, las configuraciones y los resultados completos, y los diagramas.

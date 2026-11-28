@@ -1,36 +1,126 @@
 \chapter{Diseño de la plataforma}
+\label{chap:diseno}
 
 \section{Principios de diseño}
-\pending{Explicar modularidad, separación de responsabilidades, extensibilidad, reproducibilidad y errores explícitos.}
+\begin{itemize}
+  \item \textbf{Separación de responsabilidades.} El núcleo experimental (\texttt{src/}) no sabe nada de la interfaz. La aplicación sigue el patrón Modelo-Vista-Controlador y solo la vista depende de Qt.
+  \item \textbf{Una única implementación por concepto.} Los datos, la partición, las métricas y las referencias clásicas tienen una sola implementación, compartida por los scripts de experimentación y por la aplicación. Así, un flujo de la aplicación configurado como un experimento reproduce exactamente sus particiones y sus resultados.
+  \item \textbf{Reglas metodológicas por construcción.} El preprocesado se ajusta dentro del nodo que parte los datos y solo con train. El algoritmo elige el checkpoint solo con validation. Test se predice una vez, después.
+  \item \textbf{Extensibilidad por registro.} Algoritmos y nodos se declaran con un decorador y aparecen en la interfaz con su formulario, sin tocar las capas comunes.
+  \item \textbf{Errores explícitos.} Las configuraciones inválidas se rechazan con un mensaje antes de ejecutar; los fallos de un nodo se informan en la interfaz sin detener la aplicación.
+  \item \textbf{Reproducibilidad y trazabilidad.} Las semillas están separadas, las particiones tienen huellas y cada resultado guarda su procedencia.
+\end{itemize}
 
 \section{Arquitectura general}
-\pending{Presentar la arquitectura modular de la plataforma: aplicación de escritorio QML Workbench (patrón MVC con PySide6, sin backend web ni API REST), motor de grafos de nodos con caché, motor experimental QML (línea variacional, ruta QGD y preparación para hardware BSC/Qililab) y persistencia en JSON/CSV/\texttt{*.qmlflow}.}
+La plataforma se organiza en dos bloques:
+\begin{itemize}
+  \item \textbf{Núcleo experimental} (\texttt{src/*.py}): datos y métricas, circuitos y simuladores, entrenamiento (variacional, QGD y legado híbrido), ejecución en hardware y estimación de costes. Lo usan tanto los scripts de \texttt{experiments/} como la aplicación.
+  \item \textbf{Aplicación QML Workbench} (\texttt{src/workbench/}): una aplicación de escritorio con PySide6, basada en flujos de nodos y organizada como MVC. No hay servidor web ni API remota: la persistencia son archivos JSON (proyectos \texttt{.qmlflow} e informes) y CSV.
+\end{itemize}
+Los scripts de experimentación, la ventana y la ejecución de flujos sin interfaz (módulo \texttt{src.workbench.run}) son tres clientes del mismo núcleo.
 \placeholderfigure{Arquitectura general de la plataforma}{6cm}
 
 \section{Diseño de la vista (QML Workbench)}
-\pending{Definir la interfaz de escritorio en PySide6 (\texttt{src/workbench/view/}): lienzo de nodos, paleta por categorías, panel de parámetros generado por esquema, inspector \texttt{.qmlflow}, paneles de métricas/curvas/matriz de confusión/registro y temas claro/oscuro.}
+La vista (\texttt{src/workbench/view/}) se compone de:
+\begin{itemize}
+  \item una barra superior con los menús y la acción principal «Ejecutar flujo»;
+  \item una barra de pestañas con los proyectos abiertos;
+  \item la paleta de nodos por categoría;
+  \item el lienzo, con su barra de herramientas y la cuadrícula;
+  \item el panel derecho de parámetros (con la estimación de tiempos) o del archivo del proyecto;
+  \item dos paneles inferiores de resultados: accuracy y métricas, y curvas, matriz de confusión y registro.
+\end{itemize}
+Sin ningún proyecto abierto se muestra una página de inicio con las acciones para empezar.
+
+Los formularios se generan a partir del esquema de parámetros de cada nodo y del algoritmo elegido, de modo que la vista no conoce los parámetros concretos. Hay temas claro y oscuro.
 
 \section{Diseño del controlador y ejecución concurrente}
-\pending{Definir el controlador libre de Qt (\texttt{src/workbench/controller/}): \texttt{WorkflowController} por proyecto (mediación vista-modelo, eventos observables, ejecución de flujos y estimación de tiempos en hilos secundarios, progreso por nodo y cancelación segura) y \texttt{WorkspaceController} para los proyectos abiertos (orden, proyecto activo, apertura única por archivo y cierre con cambios sin guardar). Justificar las fronteras MVC y su comprobación automática (\texttt{ArchitectureTests}; log técnico, sección 44).}
+El controlador (\texttt{src/workbench/controller/}) es el único punto por el que la vista modifica o ejecuta el modelo, y no depende de Qt.
+\begin{itemize}
+  \item \textbf{\texttt{WorkflowController}} (uno por proyecto) ofrece las órdenes de edición, guardado y ejecución. Lanza en hilos secundarios tanto la ejecución del flujo como la estimación de tiempos y emite eventos observables: cambios del flujo, estado y progreso por nodo, registro, inicio, cancelación y fin de la ejecución, y cambios sin guardar.
+  \item \textbf{\texttt{WorkspaceController}} gestiona los proyectos abiertos: su orden, el proyecto activo, la apertura única de cada archivo y la regla de no cerrar un proyecto con cambios sin guardar salvo que se descarten de forma explícita.
+\end{itemize}
+Los eventos se entregan en el hilo de la interfaz mediante un distribuidor que la vista inyecta.
+
+Las fronteras del patrón se comprueban automáticamente sobre el código fuente (\texttt{ArchitectureTests}):
+\begin{itemize}
+  \item el modelo y el controlador no importan Qt ni la vista;
+  \item la vista no escribe en el flujo ni usa la interfaz privada del controlador;
+  \item la vista no lanza hilos;
+  \item la vista no decide reglas según el tipo de nodo.
+\end{itemize}
 
 \section{Diseño del modelo de flujos y puertos tipados}
-\pending{Especificar el grafo acíclico dirigido (\texttt{src/workbench/model/}), puertos tipados (\texttt{Dataset}, \texttt{TrainingResult}, \texttt{EvaluationReport}), validación de conexiones, motor con caché, preprocesado sin fugas y plantillas \texttt{*.qmlflow}.}
+El modelo (\texttt{src/workbench/model/}) representa un experimento como un grafo dirigido acíclico de nodos con puertos tipados:
+\begin{itemize}
+  \item \texttt{Dataset}: datos sin partir.
+  \item \texttt{TrainingResult}: particiones preprocesadas, predicciones, historial, checkpoint y estado del modelo.
+  \item \texttt{EvaluationReport}: métricas, referencias, curvas, matrices de confusión y configuración.
+\end{itemize}
+Las conexiones incompatibles y los ciclos se rechazan.
+
+El motor ejecuta los nodos en orden topológico y guarda en caché las salidas de cada uno, con una firma que combina su tipo, sus parámetros y las firmas de los nodos de los que depende. Así solo se recalcula lo que ha cambiado.
+
+Los tipos de nodo declaran sus capacidades: si admiten estimación de tiempos (\texttt{supports\_runtime\_estimate}) y si su informe es el final del flujo (\texttt{produces\_final\_report}). Las plantillas son flujos ordinarios guardados como \texttt{.qmlflow}.
 
 \section{Diseño del motor experimental QML}
-\pending{Definir la configuración común, registro de nodos y algoritmos, simulador vectorizado (\texttt{fast\_qcnn}), arquitecturas QCNN (\texttt{qcnn\_architectures}), entrenamiento variacional (GD, Adam, SPSA, secuencial), evaluación, métricas y formato de resultados.}
+\begin{itemize}
+  \item \textbf{Datos y métricas.} El núcleo de datos (\texttt{src/datasets.py}) separa la carga, la partición estratificada en dos pasos y el preprocesado ajustado en train, que devuelve características en precisión simple, la de los codificadores. Las métricas binarias (\texttt{src/metrics.py}) y las referencias clásicas (\texttt{src/classical\_baseline.py}) son implementaciones únicas en NumPy.
+  \item \textbf{Simulación.} \texttt{src/fast\_qcnn.py} simula por lotes los circuitos de la QCNN, con estado puro o con matriz de densidad, ruido local y error de lectura. Para cualquier arquitectura de \texttt{src/qcnn\_architectures.py} se usa el simulador genérico basado en él.
+  \item \textbf{Entrenamiento.} \texttt{src/variational\_training.py} entrena con GD, Adam, SPSA o un optimizador secuencial. Elige el checkpoint por la mínima pérdida de validation, incluido el paso~0. Admite paciencia, presupuesto de circuitos y cancelación.
+  \item \textbf{Formato de resultados.} Un manifiesto por invocación y un JSON por entrenamiento, con la condición, las semillas, la configuración, el historial, el checkpoint, test (una vez), las referencias y la procedencia.
+\end{itemize}
 
 \section{Diseño del entrenamiento cuántico (QGD) y frontera clásica-cuántica}
-\pending{Especificar el contrato \texttt{CircuitExecutor}/\texttt{ResourceProfile}, la función de pérdida evaluada en Qibo, la actualización aritmética reversible modular (\texttt{quantum\_update}) frente al clipping del plan inicial, y diferenciar con claridad las operaciones cuánticas del control clásico.}
+La ruta QGD sustituye la actualización clásica de los pesos por un circuito: los pesos y los gradientes se representan como registros discretos y la actualización es una suma modular reversible, ejecutada como circuito y medida (\texttt{src/quantum\_update.py}).
+\begin{itemize}
+  \item \textbf{Ejecución medida:} el contrato \texttt{CircuitExecutor} y \texttt{ResourceProfile} (\texttt{src/circuit\_execution.py}) define cómo se ejecutan y se miden los circuitos.
+  \item \textbf{Qué sigue siendo clásico:} el bucle (\texttt{src/quantum\_training.py}) prepara los registros, decodifica los counts, calcula la pérdida, selecciona por validation y controla la parada.
+  \item \textbf{Desviación del plan inicial:} la actualización modular sustituye al recorte (\emph{clipping}) de pesos, que no es una permutación unitaria tal como estaba formulado.
+\end{itemize}
+Por decisión de la tutoría del 28 de noviembre de 2026, QGD no es la línea de entrenamiento principal, sino una opción disponible de la plataforma.
 
 \section{Diseño de la QCNN y arquitecturas alternativas}
-\pending{Documentar codificación (angular y fase), convolución compartida, pooling lógico, observable Pauli-$Z$, parameter-shift, el hallazgo del cono de luz en \texttt{v1} (cancelación de CNOT: 3 características y 5 pesos efectivos) y las arquitecturas alternativas \texttt{v1-param-pool} y \texttt{qibo}.}
+La QCNN de cuatro qubits se construye en cuatro pasos:
+\begin{enumerate}
+  \item codifica cada característica, normalizada en $[0,1]$, con una rotación $R_Y(\pi x)$ (angular) o con $H$ seguida de $R_Z(2\pi x)$ (fase);
+  \item aplica capas de convolución con filtros compartidos sobre pares de qubits adyacentes;
+  \item aplica un pooling lógico (Qibo mantiene el registro completo);
+  \item lee el valor esperado de Pauli-$Z$ de un qubit, cuyo signo da la clase $\pm1$.
+\end{enumerate}
+Los gradientes se calculan con la regla de parameter-shift.
+
+El análisis del cono de luz mostró que en la arquitectura original (\texttt{v1}) la última CNOT de la convolución y la del pooling se anulan. La salida no depende de la cuarta característica ni de tres de los ocho pesos. Se diseñaron dos alternativas, sin modificar \texttt{v1}, que sigue respaldando los resultados de las fases A--C:
+\begin{itemize}
+  \item \texttt{v1-param-pool}: pooling parametrizado, con 12 pesos y las cuatro características influyentes.
+  \item \texttt{qibo}: el ansatz de \texttt{qibo.models.QuantumCNN}, con 42 pesos y lectura en el qubit~3.
+\end{itemize}
+Las tres se describen como programas de puertas, a partir de los cuales se derivan el simulador, el circuito Qibo, el recuento de circuitos y la transpilación.
 
 \section{Diseño de la persistencia y trazabilidad}
-\pending{Definir esquemas JSON de resultados, exportación CSV, proyectos \texttt{*.qmlflow}, procedencia (revisión Git, hash del diff, semillas separadas, huellas de partición) y logs.}
+\begin{itemize}
+  \item \textbf{Proyectos:} se guardan en \texttt{.qmlflow} (JSON con nodos, parámetros, posiciones y conexiones).
+  \item \textbf{Informes de la aplicación:} se exportan a JSON (completo, con predicciones por muestra) y a CSV (métricas y referencias).
+  \item \textbf{Experimentos sistemáticos:} cada invocación escribe un manifiesto y un JSON por entrenamiento.
+  \item \textbf{Procedencia:} se conservan la revisión de Git, el estado y el hash del árbol de trabajo, las versiones de las bibliotecas, el comando, la configuración completa y las huellas SHA-256 de cada partición.
+  \item \textbf{Semillas:} la de datos, la de inicialización y la de ejecución se registran por separado.
+\end{itemize}
 \placeholderfigure{Modelo de datos de la plataforma}{6cm}
 
 \section{Diseño de extensibilidad}
-\pending{Explicar cómo se incorpora un nuevo algoritmo QML (\texttt{@register\_algorithm}), un nuevo nodo (\texttt{@register\_node}) o una nueva plantilla sin modificar las capas comunes.}
+\begin{itemize}
+  \item \textbf{Algoritmo nuevo:} se registra con \texttt{@register\_algorithm}. Declara su esquema de hiperparámetros, su método \texttt{fit} (que solo recibe train y validation) y, si se desea, \texttt{estimate\_runtime}. Aparece en el desplegable del nodo QML con su formulario.
+  \item \textbf{Nodo nuevo:} se registra con \texttt{@register\_node} y declara sus puertos y parámetros.
+  \item \textbf{Plantilla nueva:} es un archivo \texttt{.qmlflow}.
+\end{itemize}
+Ninguno de los tres casos exige modificar el motor, el controlador ni la vista.
 
 \section{Diseño de la preparación para hardware y despliegue}
-\pending{Describir ejecución local (entorno CPython 3.10.13 / \texttt{requirements.txt}), transpilador mínimo (\texttt{transpilation.py}), modelo de coste, mitigación de lectura, adaptador \texttt{QililabExecutor}/\texttt{qililab\_adapter} y plantillas Slurm para MareNostrum5-Ona y MN5-GPP.}
+\begin{itemize}
+  \item \textbf{Transpilación} (\texttt{src/transpilation.py}): elige la disposición de los qubits, inserta SWAP y descompone a un conjunto nativo supuesto $\{R_X, R_Y, R_Z, CZ\}$, incluidas las rotaciones de dos qubits de la arquitectura \texttt{qibo}.
+  \item \textbf{Ejecución por lotes y mitigación de lectura:} \texttt{src/hardware\_execution.py} incluye un simulador del dispositivo (\texttt{HardwareMockExecutor}), la mitigación del error de lectura y un \texttt{QililabExecutor} que llama a \texttt{qililab.execute} a través de \texttt{src/qililab\_adapter.py}.
+  \item \textbf{Costes:} \texttt{src/hardware\_cost.py} y \texttt{src/runtime\_estimation.py} estiman circuitos y tiempos por arquitectura.
+  \item \textbf{Ejecución en el BSC:} los scripts de \texttt{slurm/} preparan los job arrays de MareNostrum5.
+  \item \textbf{Entornos:} el código es compatible con CPython~3.10, que es el objetivo de \texttt{requirements.txt}.
+  \item \textbf{Despliegue de la aplicación:} un ejecutable de Windows generado con PyInstaller (\texttt{packaging/}), que no incluye PyTorch.
+\end{itemize}

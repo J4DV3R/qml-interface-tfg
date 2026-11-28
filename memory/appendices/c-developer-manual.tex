@@ -1,10 +1,44 @@
 \chapter{Manual de desarrollador}
 
 \section{Estructura del proyecto}
-\pending{Explicar la organización del repositorio y las responsabilidades de cada componente.}
+La organización se describe en la sección~6.1. Hay que respetar estas reglas:
+\begin{itemize}
+  \item El núcleo (\texttt{src/}) no importa la aplicación. Dentro de la aplicación, el modelo y el controlador no importan Qt.
+  \item La vista solo modifica el modelo a través del controlador; no lanza hilos ni decide reglas según el tipo de nodo.
+  \item Las importaciones internas del núcleo son relativas, y los datos, las métricas y las referencias clásicas tienen una sola implementación.
+\end{itemize}
+\texttt{ArchitectureTests} y \texttt{tests/test\_datasets.py} comprueban estas reglas automáticamente.
 
 \section{Incorporación de un nuevo algoritmo}
-\pending{Describir la interfaz común, el registro del modelo, la configuración, la ejecución y la exposición en la aplicación.}
+Un algoritmo nuevo se implementa como una subclase de \texttt{QMLAlgorithm} en \texttt{src/workbench/model/algorithms/}, decorada con \texttt{@register\_algorithm}:
+\begin{verbatim}
+@register_algorithm
+class MiAlgoritmo(QMLAlgorithm):
+    algorithm_id = "mi-algoritmo"
+    label = "Mi algoritmo"
+    n_features = 4
+
+    def parameter_schema(self, values):
+        return [IntParam("max_steps", "Pasos", 50, minimum=1)]
+
+    def fit(self, splits, params, context):  # train y validation
+        ...
+        return FitOutcome(predict=..., history=[...],
+                          checkpoint={...},
+                          model_state={...})
+\end{verbatim}
+El algoritmo aparece en el desplegable del nodo QML con un formulario generado a partir de su esquema. El método \texttt{fit} debe:
+\begin{itemize}
+  \item elegir su checkpoint solo con validation, porque el nodo QML predice test una vez después;
+  \item informar del progreso con \texttt{context.progress};
+  \item comprobar \texttt{context.is\_cancelled} para admitir la cancelación.
+\end{itemize}
+Si implementa \texttt{estimate\_runtime}, el panel de estimación muestra su previsión de tiempo. Para que un nodo nuevo admita estimación, su tipo debe declarar \texttt{supports\_runtime\_estimate}.
 
 \section{Incorporación de un nuevo dataset}
-\pending{Describir el contrato de datos, preprocesamiento, particionado y validación.}
+Los conjuntos de datos integrados se cargan en el núcleo (\texttt{src/datasets.py}, funciones \texttt{load\_*\_arrays}), que devuelve características y etiquetas binarias, y el nodo Dataset los expone como una opción más. La partición y el preprocesado no se implementan de nuevo: se usa \texttt{prepare\_binary\_partitions}, que garantiza la estratificación, el ajuste solo con train y la codificación $\pm1$.
+
+Para un uso puntual basta un CSV con una columna de etiqueta de dos clases y el resto de columnas numéricas.
+
+\section{Pruebas}
+Cada cambio debe pasar la suite completa en los dos entornos (anexo~A). Los resultados de experimentos nuevos se guardan en una carpeta nueva de \texttt{results/} con su README, y nunca se sobrescriben los existentes.

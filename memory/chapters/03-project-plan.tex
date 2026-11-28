@@ -1,26 +1,93 @@
 \chapter{Plan de proyecto}
 
 \section{Identificación del proyecto}
-\pending{Incluir título, titulación, tutor, convocatoria, alcance inicial y entregables.}
+\begin{itemize}
+  \item \textbf{Título:} Plataforma para la investigación y experimentación con algoritmos de aprendizaje automático cuántico.
+  \item \textbf{Titulación:} Grado en Ingeniería Informática, mención en Sistemas de Información (Escuela Politécnica Superior, Universidad Pablo de Olavide).
+  \item \textbf{Tutor:} Francisco Martínez Álvarez.
+  \item \textbf{Convocatoria:} ordinaria 2026/2027.
+  \item \textbf{Alcance inicial:} una plataforma modular de experimentación QML con la QCNN como primer algoritmo (sección~\ref{sec:alcance}).
+  \item \textbf{Repositorio:} \texttt{qml-interface-tfg}, en Git, con el código, las pruebas, los experimentos, los resultados JSON, la documentación y esta memoria.
+\end{itemize}
 
 \section{Metodología de desarrollo}
-\pending{Describir el enfoque incremental y la relación entre investigación, implementación, experimentación y documentación.}
+Se ha seguido un desarrollo incremental guiado por la validación: ningún componente se da por terminado sin pruebas automáticas que lo comprueben. La investigación (lectura de la documentación de Qibo y de las referencias del dominio), la implementación, la experimentación y la documentación avanzan en paralelo. Cada incremento produce:
+\begin{itemize}
+  \item código con pruebas;
+  \item una entrada en el log técnico con su estado y su evidencia;
+  \item cuando hay experimentos, sus JSON de resultados con la configuración y la procedencia completas.
+\end{itemize}
+
+Cuando un hallazgo cambia el modelo (por ejemplo, el cono de luz de la sección~\ref{sec:cono-luz}), el cambio no sobrescribe lo anterior: se añade como alternativa y los resultados previos se conservan.
 
 \section{Fases del proyecto}
-\pending{Definir las fases de estudio, análisis, QCNN, motor experimental, plataforma, aplicación, nuevos modelos, evaluación y cierre.}
+Las fases reales del trabajo, reconstruidas a partir del historial del repositorio y del log técnico, son:
+\begin{enumerate}
+  \item \textbf{Prototipo de la QCNN} (finales de septiembre y octubre de 2026). Codificaciones, convolución, pooling, salida con un observable definido y gradiente por parameter-shift, con pruebas.
+  \item \textbf{Motor experimental y primera evaluación} (octubre). Pipeline de datos sin fugas, ejecución exacta, con shots y con ruido, entrenamiento híbrido con PyTorch y Adam, y experimentos con Iris y Breast Cancer, hoy congelados como históricos.
+  \item \textbf{Entrenamiento sin PyTorch y ruta QGD} (primera quincena de noviembre). Motor Qibo/NumPy, actualización cuántica de pesos (M1--M5) y perfiles exploratorios.
+  \item \textbf{Auditoría y línea variacional} (12 de noviembre). Corrección de defectos detectados por una auditoría independiente, simulador vectorizado y fases experimentales A, B y C.
+  \item \textbf{Preparación para hardware} (20--27 de noviembre). Transpilador, ejecución por lotes, mitigación de lectura, adaptador de Qililab y plan para el Barcelona Supercomputing Center.
+  \item \textbf{Hallazgo del cono de luz y arquitecturas alternativas} (24--26 de noviembre).
+  \item \textbf{Aplicación QML Workbench} (25--28 de noviembre). Interfaz de escritorio con patrón MVC, estimación de tiempos, ejecutable y auditoría de las fronteras MVC.
+  \item \textbf{Comparación de arquitecturas y ejecuciones en hardware} (previsto).
+  \item \textbf{Cierre y redacción final} (previsto).
+\end{enumerate}
 
 \section{Planificación temporal}
-\pending{Incluir hitos, dependencias, calendario y diagrama de Gantt.}
+\pending{Incluir la planificación inicial (hitos, dependencias y calendario) y compararla con las fechas reales de la sección anterior y del capítulo~8.}
 \placeholderfigure{Planificación temporal del proyecto}{5cm}
 
 \section{Recursos}
-\pending{Documentar hardware, software, dependencias, repositorio, herramientas y fuentes bibliográficas.}
+\begin{itemize}
+  \item \textbf{Hardware:} un equipo personal con Windows~11 para el desarrollo y la simulación local en CPU. Para el hardware cuántico real se ha preparado una solicitud de acceso al Barcelona Supercomputing Center (MareNostrum5-Ona y MN5-GPP).
+  \item \textbf{Software:}
+  \begin{itemize}
+    \item Python, con dos entornos: CPython~3.14.3 para el desarrollo y CPython~3.10.11 con las versiones fijadas de \texttt{requirements.txt};
+    \item Qibo~0.1.11, NumPy, SciPy y scikit-learn;
+    \item PyTorch, solo en el legado híbrido;
+    \item PySide6~6.12.0, Matplotlib y NetworkX para la aplicación;
+    \item PyInstaller para el ejecutable;
+    \item Qililab, solo en el entorno del BSC;
+    \item MiKTeX para esta memoria.
+  \end{itemize}
+  \item \textbf{Herramientas:} Git para el control de versiones, \texttt{unittest} para las pruebas y asistentes de programación basados en modelos de lenguaje, con reglas explícitas de trazabilidad (\texttt{AGENTS.md}).
+  \item \textbf{Fuentes bibliográficas:} \pending{añadir las referencias verificadas que sustentan el estado del arte.}
+\end{itemize}
 
 \section{Riesgos y medidas de respuesta}
-\pending{Analizar costes de simulación, integración, cambios de alcance, resultados inestables y limitaciones de hardware.}
+\begin{center}
+\small
+\begin{tabular}{p{3.6cm}p{5cm}p{5.4cm}}
+\toprule
+Riesgo & Manifestación en el proyecto & Respuesta adoptada \\
+\midrule
+Coste de simulación & El parameter-shift repite el circuito por cada aparición de cada peso; con Qibo, un entrenamiento exacto en Breast Cancer tardaba minutos. & Simulador NumPy vectorizado, unas 76 veces más rápido e idéntico a Qibo (error $<10^{-10}$). \\
+Defectos de las bibliotecas & Qibo~0.1.11 aplica un canal depolarizante a todo el registro y reutiliza la muestra del primer shot. & Ruido local exacto implementado en el proyecto y documentado (log técnico, sección~30). \\
+Cambios de alcance & Petición de un entrenamiento no híbrido (6-nov) y su posterior reorientación (28-nov). & Las rutas se conservan como opciones de la plataforma; ningún resultado se sobrescribe. \\
+Resultados inestables & Pocas semillas y una sola partición favorecían a la QCNN. & Fase C pre-registrada con diez particiones y corrección de Holm. \\
+Defectos del modelo & Cancelación de CNOT en \texttt{v1}. & Diagnóstico automático del cono de luz y dos arquitecturas alternativas. \\
+Acceso a hardware & Sin acceso garantizado ni tiempos conocidos del BSC. & Preparación verificable sin acceso (simulador del dispositivo y estimaciones de coste marcadas como supuestos). \\
+Deriva de la documentación & Conteos de pruebas y estados desactualizados entre documentos. & Log técnico como fuente única y auditorías periódicas. \\
+\bottomrule
+\end{tabular}
+\end{center}
 
 \section{Entregables}
-\pending{Enumerar código, plataforma, documentación, resultados, manuales y memoria final.}
+\begin{itemize}
+  \item El código del núcleo experimental (\texttt{src/}) y de la aplicación QML Workbench (\texttt{src/workbench/}).
+  \item El ejecutable de Windows (\texttt{packaging/}) y su procedimiento de construcción.
+  \item La batería de pruebas (\texttt{tests/}).
+  \item Los scripts de experimentación (\texttt{experiments/}) y los resultados JSON con su configuración (\texttt{results/}).
+  \item La documentación técnica (\texttt{docs/}), con el log técnico, el protocolo experimental, la guía de la aplicación y el plan del BSC.
+  \item Los manuales de usuario y de desarrollador (anexos~B y~C).
+  \item Esta memoria.
+\end{itemize}
 
 \section{Seguimiento y control}
-\pending{Definir revisiones, registro de decisiones, control de cambios y criterios para replanificar.}
+\begin{itemize}
+  \item \textbf{Tutorías periódicas:} se preparan con un resumen escrito que distingue lo hecho, lo pendiente y las decisiones necesarias. Los resúmenes están en \texttt{docs/}, con nombres del tipo \texttt{tutor-briefing-<fecha>.md}.
+  \item \textbf{Registro de decisiones y cambios:} el log técnico, numerado y fechado.
+  \item \textbf{Control de cambios:} Git, con commits por bloques coherentes y pruebas completas antes de confirmar.
+  \item \textbf{Criterio para replanificar:} cuando un resultado o un hallazgo invalida un supuesto (por ejemplo, la favorabilidad de la partición~42 o el cono de luz), se añade una fase o una alternativa en lugar de reinterpretar los resultados existentes.
+\end{itemize}

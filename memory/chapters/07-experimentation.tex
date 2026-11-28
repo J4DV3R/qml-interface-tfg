@@ -1,46 +1,212 @@
 \chapter{Experimentación y evaluación}
+\label{chap:experimentacion}
+
+Todas las cifras de este capítulo proceden de los JSON de \texttt{results/}. Las tablas y figuras de la línea variacional las genera \texttt{experiments/plot\_variational\_report.py} a partir de ellos, y una prueba automática comprueba que las tablas se regeneran idénticas. Salvo que se indique lo contrario, los resultados son de \textbf{simulación}: no hay ejecuciones en hardware cuántico real.
 
 \section{Objetivos experimentales}
-\pending{Definir qué preguntas responde cada experimento y distinguir validación técnica de evaluación científica.}
+Se distinguen dos tipos de trabajo:
+\begin{itemize}
+  \item La \textbf{validación técnica} comprueba que el sistema hace lo que dice. Se apoya en pruebas automáticas y no produce conclusiones científicas.
+  \item La \textbf{evaluación} responde preguntas sobre el modelo con un protocolo fijado de antemano.
+\end{itemize}
+Las preguntas de la evaluación son:
+\begin{enumerate}
+  \item ¿Aprende la QCNN algo más que la clase mayoritaria y cómo se compara con una regresión logística sobre las mismas características?
+  \item ¿Difieren los optimizadores en accuracy y en coste, medido en circuitos?
+  \item ¿Cómo afectan los shots, el ruido y la codificación?
+  \item ¿Se mantienen las conclusiones al cambiar la partición de los datos?
+\end{enumerate}
 
 \section{Protocolo experimental}
-\pending{Documentar datasets, particiones, semillas, codificaciones, entrenamiento, métricas y condiciones de ejecución.}
+El protocolo de referencia está en \texttt{docs/experimental-protocol.md}:
+\begin{itemize}
+  \item \textbf{Datos:} partición estratificada 70/15/15. La normalización y, en Breast Cancer, la estandarización y el PCA a cuatro componentes se ajustan solo con train.
+  \item \textbf{Semillas:} se distinguen tres, la del conjunto de datos (partición), la de inicialización de los pesos y la de ejecución (shots y ruido).
+  \item \textbf{Selección y evaluación:} el checkpoint es el de menor pérdida en validation, incluido el paso~0, y test se evalúa una sola vez por entrenamiento.
+  \item \textbf{Referencias clásicas:} clase mayoritaria y regresión logística, ajustadas en train con las mismas características.
+  \item \textbf{Hiperparámetros:} se ajustaron en una fase sin test (fase A) y no se reajustaron después.
+  \item \textbf{Pre-registro:} las fases confirmatorias se pre-registraron en el README de su carpeta antes de ejecutarse.
+\end{itemize}
 
 \section{Validación técnica de la QCNN}
-\pending{Presentar pruebas de codificación, circuitos, pooling, gradientes, entrenamiento, shots, ruido y reproducibilidad.}
+La validación técnica se resume en la sección~6.10. Destacan cuatro comprobaciones:
+\begin{itemize}
+  \item el simulador vectorizado y las tres arquitecturas coinciden con Qibo (error $<10^{-10}$);
+  \item el gradiente por parameter-shift coincide con las diferencias finitas;
+  \item la simulación con ruido local en matriz de densidad coincide con Qibo;
+  \item el código reproduce las particiones de todos los experimentos.
+\end{itemize}
 
 \section{Experimentos con Iris}
-\pending{Presentar la convergencia exacta y el diagnóstico inicial sobre Iris binario.}
+Iris binario (setosa frente a versicolor, 100 muestras y cuatro características) se usó primero para validar el flujo con el modelo híbrido (PyTorch y Adam).
+\begin{itemize}
+  \item \textbf{Prueba intermedia.} Con 3 épocas, la accuracy de test de la QCNN quedó entre 0,50 y 0,567, frente a 1,0 de la regresión logística. Esa prueba validó el flujo, pero no la convergencia. Sus resultados están en el archivo \texttt{iris-qcnn-medium.json} de \texttt{results/initial-hybrid-adam/}.
+  \item \textbf{Coste del ruido.} Con el ruido de Qibo, cada repetición tardaba unos 162--164~s, frente a unos 7~s sin ruido. Ese coste motivó el diagnóstico de convergencia exacta y, después, el simulador vectorizado.
+  \item \textbf{Línea variacional.} Iris se usó de nuevo en las fases B y C (secciones~\ref{sec:variacional} y~\ref{sec:variabilidad}).
+\end{itemize}
 
 \section{Experimentos con Breast Cancer Wisconsin}
-\pending{Describir el dataset mayor, la partición 70/15/15 y su finalidad.}
+Breast Cancer Wisconsin (569 muestras, 30 características, dos clases) es el conjunto mayor. Con la partición 70/15/15 y semilla~42 quedan 398, 85 y 86 muestras.
+
+En la etapa híbrida histórica, la convergencia exacta con codificación angular mejoró de forma monótona entre 10, 20 y 30 épocas, con una accuracy de test de 0,651, 0,744 y 0,826. Con tres semillas, la codificación angular obtuvo de media 0,849 y la de fase 0,864, frente a 0,907 de la regresión logística. Con tres semillas no se puede afirmar ninguna diferencia (log técnico, sección~20; \texttt{results/initial-hybrid-adam/}).
 
 \section{Preprocesamiento y reducción mediante PCA}
-\pending{Explicar la reducción de 30 características a cuatro componentes y la prevención de fuga de información.}
+Breast Cancer tiene 30 características y la QCNN, cuatro qubits. La reducción a cuatro componentes se hace con una estandarización y un PCA ajustados solo con train, seguidos de una normalización min-max ajustada también con train. Los valores de validation y test fuera del rango de train se recortan a $[0,1]$, sin usar etiquetas. Así, ninguna estadística de validation ni de test influye en las características que ve el modelo.
 
 \section{Línea variacional: fases A, B y C}
-\pending{Presentar el ajuste de hiperparámetros en validación (fase A), la confirmación en partición 42 con exacto/shots/ruido/mismo coste (fases B en Breast Cancer e Iris) y el estudio principal pre-registrado de 10 particiones con corrección de Holm (fase C, 1280 entrenamientos), derivando tablas y figuras desde \texttt{results/variational/}.}
+\label{sec:variacional}
+\textbf{Fase A (ajuste sin test).} En Breast Cancer con la partición~42 se eligieron los hiperparámetros por la menor pérdida media en validation:
+\begin{itemize}
+  \item GD $\eta=0{,}5$;
+  \item Adam $\eta=0{,}1$;
+  \item SPSA $a=1{,}6$, $c=0{,}1$ y estabilidad $A=6$;
+  \item secuencial con una rejilla de 2048 puntos.
+\end{itemize}
+Test no se tocó (\texttt{results/variational/A-tuning-bc-exact/}). La figura~\ref{fig:faseA} muestra el ajuste.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{../docs/reports/figures/fig01_phaseA_tuning.pdf}
+  \caption{Fase A: mejor pérdida de validation por hiperparámetro (Breast Cancer, partición~42, sin test).}
+  \label{fig:faseA}
+\end{figure}
+
+\textbf{Fase B (confirmación con test una vez).} Se usaron ocho semillas de inicialización nuevas y 100 pasos en cuatro condiciones:
+\begin{itemize}
+  \item exacta;
+  \item 1000 shots;
+  \item 1000 shots con ruido depolarizante local $p=0{,}001$ y error de lectura de 0,02;
+  \item mismo coste para SPSA y el secuencial (el presupuesto de circuitos de GD y Adam).
+\end{itemize}
+Se ejecutó en Breast Cancer y se replicó en Iris (\texttt{results/variational/B-confirm-bc/} y \texttt{B-confirm-iris/}). La tabla~\ref{tab:faseB} recoge la accuracy media de test.
+
+\begin{table}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{../docs/reports/tables/tab_phaseB_accuracy.tex}}
+  \caption{Fase B: accuracy media de test (8 semillas) por condición. Partición~42.}
+  \label{tab:faseB}
+\end{table}
+
+\textbf{Fase C (resultado principal).} Para separar el efecto del optimizador del de la partición, se pre-registró una fase con diez particiones nuevas por conjunto de datos (semillas de datos 1--10), las dos codificaciones, cuatro optimizadores y ocho semillas de inicialización: 1280 entrenamientos en total. El análisis se hace por partición, con intervalos bootstrap, pruebas de Wilcoxon y corrección de Holm (\texttt{results/variational/C-partitions/}, \texttt{experiments/analyze\_partitions.py}). La tabla~\ref{tab:faseC} y las figuras~\ref{fig:faseC} y~\ref{fig:coste} resumen los resultados.
+
+\begin{table}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{../docs/reports/tables/tab_phaseC_summary.tex}}
+  \caption{Fase C: accuracy de test (media $\pm$ desviación sobre 10 particiones), circuitos hasta el checkpoint y diferencia frente a Adam con corrección de Holm.}
+  \label{tab:faseC}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{../docs/reports/figures/fig04_phaseC_accuracy.pdf}
+  \caption{Fase C: accuracy de test por optimizador, codificación y conjunto de datos, con las referencias clásicas.}
+  \label{fig:faseC}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{../docs/reports/figures/fig07_phaseC_cost_accuracy.pdf}
+  \caption{Fase C: accuracy frente a circuitos consumidos hasta el checkpoint.}
+  \label{fig:coste}
+\end{figure}
+
+Los resultados de la fase C son:
+\begin{itemize}
+  \item Tras la corrección de Holm, ninguna diferencia de accuracy frente a Adam es significativa.
+  \item La ventaja de GD sobre Adam observada en Iris en la fase B no se replica.
+  \item El optimizador secuencial llega al checkpoint con entre 3,2 y 9,4 veces menos circuitos que Adam. Ocurre en las cuatro combinaciones de conjunto de datos y codificación y en las diez particiones de cada una (tabla~\ref{tab:observaciones}, O4).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{../docs/reports/tables/tab_phaseC_observations.tex}}
+  \caption{Fase C: contrastes pre-especificados (O1--O4) con intervalo bootstrap, signos por partición y $p$ de Wilcoxon con y sin Holm.}
+  \label{tab:observaciones}
+\end{table}
 
 \section{Prototipo QGD y diagnóstico de ejecución}
-\pending{Documentar los perfiles exploratorios M5, los screens parciales S0/G0/U0, el bloqueo no-op de \texttt{b=5/lr=0.1}, los defectos de ruido de Qibo 0.1.11 y las decisiones pendientes de tutoría, sin presentar cifras exploratorias como evaluación de rendimiento.}
+La ruta QGD (sección~5.7) dispone de cinco perfiles exploratorios de dos pasos y 100 shots, y de los cribados parciales S0, G0 y U0 (\texttt{results/quantum-training/}). \textbf{No son una evaluación de rendimiento}, por tres motivos:
+\begin{itemize}
+  \item Con la configuración usada ($b=5$, $\eta=0{,}1$, pesos en $[-\pi,\pi]$ y gradientes en $[-1,1]$), el desplazamiento entero es cero para los 32 códigos de gradiente. Los pesos solo se cuantizan y no se entrenan, un defecto detectado por la auditoría independiente; los scripts avisan ahora de estas configuraciones estáticas.
+  \item Los cribados son incompletos: S0 no tiene la segunda referencia exacta y U0 tiene tres fallos de decodificación.
+  \item El ruido de esos archivos se generó con el modo heredado de Qibo~0.1.11, que comparte una trayectoria de ruido entre todos los shots.
+\end{itemize}
+Por decisión de la tutoría del 28 de noviembre, QGD queda como opción de la plataforma y no se evaluará más.
 
 \section{Diagnóstico del cono de luz y arquitecturas alternativas}
-\pending{Presentar el hallazgo del cono de luz en \texttt{v1} (3 características y 5 pesos efectivos; \texttt{results/diagnostics/light-cone/}), las arquitecturas \texttt{v1-param-pool} y \texttt{qibo}, y los resultados comparativos cuando se apruebe su evaluación.}
+\label{sec:cono-luz}
+El diagnóstico (\texttt{experiments/diagnose\_light\_cone.py}) mide, con 40 entradas y pesos aleatorios por codificación, qué características, pesos y apariciones de puertas cambian la salida. En la arquitectura \texttt{v1} la última CNOT de la convolución coincide con la del pooling y se anulan, de modo que la salida \textbf{no depende de la cuarta característica ni de tres de los ocho pesos} (tabla~\ref{tab:cono}).
+
+Las fases A--C son válidas para ese circuito, pero deben leerse como resultados de un modelo con tres características y cinco pesos efectivos.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+  \toprule
+   & \texttt{v1} & \texttt{v1-param-pool} & \texttt{qibo} \\
+  \midrule
+  Características con influencia & 3 de 4 & 4 de 4 & 4 de 4 \\
+  Pesos con influencia & 5 de 8 & 12 de 12 & 40 de 42 \\
+  Apariciones con gradiente & 7 de 16 & 25 de 25 & 99 de 102 \\
+  Circuitos por muestra (parameter-shift) & 33 & 51 & 205 \\
+  Circuitos por muestra (secuencial) & 40 & 62 & 246 \\
+  CNOT por circuito & 11 & 11 & 3 \\
+  \bottomrule
+  \end{tabular}
+  \caption{Cono de luz de las tres arquitecturas (\texttt{results/diagnostics/}).}
+  \label{tab:cono}
+\end{table}
+
+En la tutoría del 28 de noviembre se decidió comparar las tres arquitecturas. La comparación (fase~D) repetirá el protocolo de la fase C y su diseño se pre-registrará antes de ejecutarla.
+\pending{Resultados de la fase D, cuando se ejecute.}
 
 \section{Variabilidad entre semillas y particiones}
-\pending{Analizar la estabilidad entre inicializaciones y el contraste entre una sola partición (semilla 42) y 10 particiones independientes (fase C).}
+\label{sec:variabilidad}
+La fase B usaba una sola partición (semilla~42). La fase C muestra que esa partición era favorable a la QCNN: en Breast Cancer con codificación angular, la accuracy media de Adam baja de 0,919 (fase B) a $0{,}911 \pm 0{,}022$ con diez particiones, y la logística sube de 0,907 a 0,937 (tablas~\ref{tab:faseB} y~\ref{tab:faseC}). En Iris, la desviación entre particiones (hasta 0,14 en la codificación de fase) es mayor que la mayoría de las diferencias entre optimizadores.
+
+Por eso las conclusiones se apoyan en la fase C y no en una sola partición.
 
 \section{Comparación de codificaciones}
-\pending{Comparar codificación angular y por fase manteniendo constantes los demás factores, reportando IC bootstrap y significación tras Holm.}
+En la fase C, la codificación angular supera a la de fase en Breast Cancer con Adam: $+0{,}037$, IC95\,\% $[+0{,}013, +0{,}062]$, mejor en 9 de 10 particiones. La diferencia deja de ser significativa tras la corrección de Holm ($p=0{,}074$; tabla~\ref{tab:observaciones}, O3). En Iris la diferencia va en el mismo sentido, pero con una dispersión mayor (tabla~\ref{tab:faseC}).
 
 \section{Shots, ruido y preparación para hardware (BSC)}
-\pending{Analizar el efecto de 1000 shots, ruido local exacto en matriz de densidad, error de lectura, pruebas en seco con \texttt{HardwareMockExecutor}, estimaciones de coste para MareNostrum5-Ona y, si se dispone de acceso a tiempo, resultados en hardware real (H1/H2).}
+En la fase B, el paso de la ejecución exacta a 1000 shots y a 1000 shots con ruido local ($p=0{,}001$, lectura 0,02) cambia la accuracy media en pocas centésimas, sin un patrón consistente (tabla~\ref{tab:faseB}). Ese ruido es una sensibilidad del simulador, no una calibración de un dispositivo real.
+
+Para el hardware se ha preparado la ejecución de inferencia y de entrenamientos cortos en MareNostrum5-Ona: transpilación, simulador del dispositivo, mitigación de lectura y estimaciones de coste por arquitectura (\texttt{docs/bsc/cost-estimates*.md}). Por ejemplo, en una topología lineal supuesta de cinco qubits, la arquitectura \texttt{qibo} necesita 6 SWAP, una profundidad nativa de 173 y 51 CZ, frente a 2, 35 y 17 de \texttt{v1}.
+\pending{Resultados en hardware real (piloto lanzado el 24 de noviembre de 2026 y ejecuciones posteriores) cuando se registren en \texttt{results/hardware/}.}
 
 \section{Comparación con el baseline clásico}
-\pending{Comparar con regresión logística usando la misma partición y métricas.}
+\begin{itemize}
+  \item \textbf{Frente a la clase mayoritaria:} la QCNN la supera con claridad en todas las condiciones (tabla~\ref{tab:faseC}).
+  \item \textbf{Frente a la regresión logística}, ajustada con las mismas cuatro características: la QCNN queda por debajo en ambos conjuntos de datos. La diferencia está entre $-0{,}026$ y $-0{,}084$ en Breast Cancer y entre $-0{,}07$ y $-0{,}18$ en Iris, y la logística es igual o mejor en casi todas las particiones (tabla~\ref{tab:gap}).
+\end{itemize}
+Este resultado se refiere a la arquitectura \texttt{v1}, que solo usa tres de las cuatro características.
+
+\begin{table}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{../docs/reports/tables/tab_phaseC_gap_logistic.tex}}
+  \caption{Fase C: diferencia de accuracy de test entre la QCNN y la regresión logística.}
+  \label{tab:gap}
+\end{table}
 
 \section{Evaluación de la plataforma}
-\pending{Evaluar usabilidad, trazabilidad, facilidad de repetición y extensibilidad cuando la aplicación esté integrada.}
+Hay evidencia técnica de la reproducibilidad y la trazabilidad de la plataforma:
+\begin{itemize}
+  \item un flujo de la aplicación configurado como la fase C reproduce exactamente sus particiones, su checkpoint y su accuracy de test;
+  \item las 132 huellas de partición de las fases B y C se reproducen;
+  \item las tablas se regeneran idénticas desde los JSON.
+\end{itemize}
+La extensibilidad se apoya en los registros de algoritmos y nodos. Las dos arquitecturas alternativas se incorporaron a la aplicación como un parámetro más del algoritmo, sin modificar el motor de flujos, el controlador ni la vista.
+\pending{Evaluar la usabilidad con usuarios: tareas, tiempos y cuestionario.}
 
 \section{Amenazas a la validez}
-\pending{Analizar tamaño muestral, número de semillas, PCA, simulación, hardware, partición y coste computacional.}
+\begin{itemize}
+  \item \textbf{Tamaño:} los conjuntos de datos son pequeños (test de 15 muestras en Iris y 86 en Breast Cancer) y la QCNN es de cuatro qubits.
+  \item \textbf{Modelo:} la arquitectura evaluada (\texttt{v1}) solo usa tres características.
+  \item \textbf{Preprocesado:} el PCA a cuatro componentes descarta información de Breast Cancer.
+  \item \textbf{Hiperparámetros:} se ajustaron en una partición que resultó favorable.
+  \item \textbf{Ejecución:} solo hay simulación, con un modelo de ruido simplificado.
+  \item \textbf{Coste:} el número de pasos está limitado por el coste del parameter-shift.
+\end{itemize}
+Para mitigar estas amenazas se usaron un pre-registro, diez particiones, la corrección por comparaciones múltiples y la publicación de todos los resultados individuales.

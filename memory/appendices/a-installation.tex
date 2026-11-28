@@ -1,13 +1,61 @@
 \chapter{Instalación y reproducción}
 
 \section{Requisitos}
-\pending{Documentar sistema operativo, CPython 3.10.13 (objetivo en \texttt{requirements.txt}) frente al entorno local, Qibo 0.1.11, NumPy, SciPy, scikit-learn, PyTorch (legado), PySide6 6.12.0 (QML Workbench), Matplotlib y NetworkX.}
+\begin{itemize}
+  \item \textbf{Sistema operativo:} Windows~10/11 para la aplicación y su ejecutable. El núcleo y las pruebas no dependen del sistema operativo.
+  \item \textbf{Python:} CPython~3.10 para las versiones fijadas de \texttt{requirements.txt}, cuyo objetivo es 3.10.13, la versión del entorno del BSC. Se ha validado con CPython~3.10.11 y, para desarrollo, con CPython~3.14.3.
+  \item \textbf{Bibliotecas principales} (con su versión fijada):
+  \begin{itemize}
+    \item Qibo~0.1.11, NumPy~2.0.2, SciPy~1.13.1 y scikit-learn~1.6.1;
+    \item PySide6~6.12.0, Matplotlib~3.9.4 y NetworkX~3.2.1;
+    \item PyTorch~2.6.0, solo para el legado híbrido.
+  \end{itemize}
+  \item \textbf{Hardware real:} Qililab, que no forma parte de \texttt{requirements.txt} y lo proporciona el entorno del BSC.
+\end{itemize}
 
 \section{Instalación}
-\pending{Incluir los pasos para crear \texttt{.venv-py310}, instalar \texttt{requirements.txt} y preparar el entorno offline/Slurm en MareNostrum5.}
+Desde la raíz del repositorio, en PowerShell:
+\begin{verbatim}
+py -3.10 -m venv .venv-py310
+.venv-py310\Scripts\python.exe -m pip install -r requirements.txt
+\end{verbatim}
+El ejecutable de la aplicación usa un entorno aparte, \texttt{.venv-build}, con las mismas versiones salvo PyTorch y con PyInstaller. Las instrucciones para crearlo están en la cabecera de \texttt{packaging/build\_exe.ps1}. El ejecutable se genera con:
+\begin{verbatim}
+.\packaging\build_exe.ps1
+\end{verbatim}
+\pending{Preparar el entorno sin conexión y los módulos de MareNostrum5 cuando el BSC confirme el procedimiento (\texttt{slurm/README.md}).}
 
 \section{Ejecución}
-\pending{Documentar comandos de pruebas (\texttt{unittest}, Qt \texttt{offscreen}), interfaz QML Workbench (\texttt{python -m src.workbench} y \texttt{src.workbench.run}), experimentos CLI y scripts Slurm.}
+\begin{verbatim}
+$py = ".venv-py310\Scripts\python.exe"
+
+# Pruebas (Qt sin ventana)
+$env:QT_QPA_PLATFORM = "offscreen"
+& $py -m unittest discover -s tests -v
+
+# Aplicación QML Workbench y ejecución sin interfaz
+& $py -m src.workbench
+& $py -m src.workbench.run --template clasificacion-qml
+
+# Ejecutable: comprobación sin ventana
+cd "dist\QML Workbench"
+& ".\QML Workbench.exe" --selftest informe.txt
+\end{verbatim}
 
 \section{Reproducción de resultados}
-\pending{Relacionar comandos, configuraciones, semillas, resultados JSON y versiones.}
+Cada carpeta de \texttt{results/} contiene un README con el comando exacto, la revisión del código y la configuración. Cada manifiesto registra:
+\begin{itemize}
+  \item las semillas de datos, de inicialización y de ejecución;
+  \item las huellas SHA-256 de las particiones;
+  \item las versiones de las bibliotecas;
+  \item el estado del árbol de trabajo.
+\end{itemize}
+Por ejemplo, una invocación de la fase C es:
+\begin{verbatim}
+python -m experiments.run_variational_benchmark --dataset iris
+    --dataset-seed 3 --encodings angle --optimizers adam
+    --init-seeds 19 23 29 31 37 41 43 47 --execution-seed 101
+    --max-steps 100 --gd-lr 0.5 --adam-lr 0.1 --spsa-a 1.6
+    --spsa-c 0.1 --spsa-stability 6 --output-dir <carpeta nueva>
+\end{verbatim}
+\texttt{experiments/make\_variational\_jobs.py} genera la lista completa de invocaciones. La prueba \texttt{tests/test\_datasets.py} comprueba que el código actual reproduce las particiones de todos los manifiestos de las fases B y C.

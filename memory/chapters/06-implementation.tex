@@ -1,34 +1,135 @@
 \chapter{Implementación}
+\label{chap:implementacion}
 
 \section{Organización del repositorio}
-\pending{Relacionar la estructura del repositorio con las capas de la plataforma y separar código, pruebas, experimentos, resultados y documentación.}
+\begin{center}
+\small
+\begin{tabular}{lp{10.6cm}}
+\toprule
+Carpeta & Contenido \\
+\midrule
+\texttt{src/} & Núcleo experimental: datos, métricas, circuitos, simuladores, entrenamiento, hardware y estimación. \\
+\texttt{src/workbench/} & Aplicación QML Workbench: \texttt{model/}, \texttt{controller/} y \texttt{view/} (patrón MVC), plantillas y ejecutor sin interfaz. \\
+\texttt{experiments/} & Scripts de experimentación y análisis (clientes del núcleo). \\
+\texttt{tests/} & Pruebas automáticas de todas las capas. \\
+\texttt{results/} & Resultados JSON con su configuración y procedencia; los históricos están congelados. \\
+\texttt{packaging/} & Construcción del ejecutable de Windows. \\
+\texttt{slurm/} & Plantillas de trabajos para MareNostrum5. \\
+\texttt{docs/} & Log técnico, protocolo experimental, guías, informes y plan del BSC. \\
+\texttt{memory/} & Esta memoria. \\
+\bottomrule
+\end{tabular}
+\end{center}
 
 \section{Implementación del núcleo experimental}
-\pending{Describir configuraciones, validaciones, datasets, entrenamiento, métricas y persistencia implementados.}
+El núcleo está escrito en Python con NumPy, Qibo, SciPy y scikit-learn. Las configuraciones son clases de datos inmutables que validan sus valores al construirse (\texttt{ExecutionConfig}, \texttt{FastQCNNConfig} y \texttt{VariationalTrainingConfig}, entre otras), de modo que una configuración inválida no llega a ejecutarse.
+
+La línea variacional, la aplicación y la ruta QGD no importan PyTorch. PyTorch solo se carga en los envoltorios de tensores del legado híbrido (\texttt{src/hybrid\_model.py} y \texttt{src/training.py}), y una prueba lo comprueba.
 
 \section{Implementación de la QCNN y arquitecturas}
-\pending{Explicar la implementación concreta de codificaciones, convolución, pooling lógico, observables, parameter-shift, simulador rápido vectorizado (\texttt{src/fast\_qcnn.py}) y arquitecturas alternativas (\texttt{src/qcnn\_architectures.py}: \texttt{v1}, \texttt{v1-param-pool} y \texttt{qibo}).}
+La primera implementación construía el circuito con Qibo y calculaba el gradiente por parameter-shift ejecutando de nuevo el circuito por cada aparición de cada peso. Como ese era el principal cuello de botella, \texttt{src/fast\_qcnn.py} implementa un simulador vectorizado en NumPy:
+\begin{itemize}
+  \item aplica las puertas sobre un lote de estados (o de matrices de densidad, con ruido local y error de lectura);
+  \item evalúa de una vez todas las variantes desplazadas del parameter-shift.
+\end{itemize}
+Sus resultados coinciden con los de Qibo con un error menor que $10^{-10}$ y es unas 76 veces más rápido.
+
+\texttt{src/qcnn\_architectures.py} describe cada arquitectura como una lista de puertas con la referencia al peso que usan. De esa lista se derivan el simulador por lotes, el circuito Qibo de referencia, el grado de cada peso (que fija el coste del gradiente) y el qubit de lectura.
 
 \section{Entrenamiento variacional y ruta QGD}
-\pending{Documentar la evolución desde el legado híbrido (PyTorch/Adam) hacia la línea variacional sin PyTorch (\texttt{src/variational\_training.py}: GD, Adam, SPSA y secuencial tipo Rotosolve/NFT) y el prototipo QGD M1--M5 (\texttt{src/quantum\_update.py}, \texttt{src/quantum\_training.py}), detallando la desviación modular reversible y el control clásico remanente.}
+\begin{itemize}
+  \item \textbf{Primera etapa (legado híbrido).} PyTorch mantenía los pesos y Adam los actualizaba con gradientes por parameter-shift.
+  \item \textbf{Ruta QGD.} Tras la petición de evitar la actualización clásica, se implementó en cinco hitos (M1--M5): motor Qibo/NumPy, optimizadores sin gradiente, actualización reversible, bucle integrado y ejecución medida.
+  \item \textbf{Línea variacional.} Una auditoría independiente detectó que la configuración usada por QGD no movía los pesos. Se introdujo entonces la línea variacional (\texttt{src/variational\_training.py}): GD, Adam, SPSA y un optimizador secuencial que reconstruye exactamente la dependencia de la pérdida respecto a cada peso (tipo Rotosolve/NFT).
+\end{itemize}
+
+En la línea variacional, cada paso registra:
+\begin{itemize}
+  \item la pérdida y las métricas en validation, y opcionalmente en train;
+  \item el número de circuitos consumidos;
+  \item la norma del gradiente.
+\end{itemize}
+El checkpoint es el de menor pérdida en validation e incluye el paso~0. La evaluación de cada paso puede cancelarse a mitad, sin alterar el flujo aleatorio cuando no se cancela.
 
 \section{Implementación del pipeline de datos}
-\pending{Describir particionado estratificado, normalización min-max, PCA en Breast Cancer ajustado solo en train y transformación de etiquetas \texttt{-1/+1}.}
+\texttt{src/datasets.py} es la única implementación de la carga y el preprocesado:
+\begin{enumerate}
+  \item Carga Iris binario (setosa $=-1$, versicolor $=+1$) o Breast Cancer Wisconsin (30 características).
+  \item Parte los datos de forma estratificada en dos llamadas a \texttt{train\_test\_split}: train y, del resto, validation y test.
+  \item En Breast Cancer, ajusta solo con train una estandarización y un PCA a cuatro componentes.
+  \item Aplica una normalización min-max ajustada en train, que recorta a $[0,1]$ los valores de validation y test fuera de rango.
+  \item Redondea a precisión simple y transforma las etiquetas a $\pm1$.
+\end{enumerate}
+La aplicación y los scripts usan esta misma implementación. Una prueba comprueba que el código reproduce las 132 huellas SHA-256 de partición guardadas en los manifiestos de las fases B y C.
 
 \section{Implementación de la ejecución cuántica y preparación BSC}
-\pending{Documentar simulación exacta, shots, ruido local exacto en matriz de densidad frente al modo legado de Qibo 0.1.11, mitigación de lectura, transpilador propio (\texttt{src/transpilation.py}), mock hardware y adaptador \texttt{src/qililab\_adapter.py} (no validado aún en QPU).}
+\begin{itemize}
+  \item \textbf{Modos de ejecución.} La ejecución puede ser exacta, con shots o con ruido.
+  \item \textbf{Ruido.} Se implementa como un canal depolarizante local exacto en matriz de densidad, con shots independientes. Qibo~0.1.11 tiene dos defectos documentados que esta implementación evita: su canal depolarizante en matriz de densidad actúa sobre todo el registro, y la ejecución repetida con medidas reutiliza la muestra del primer shot. Los resultados exploratorios generados con el modo heredado, que comparte una trayectoria de ruido entre todos los shots, se conservan identificados como tales.
+  \item \textbf{Transpilador propio.} Se implementó porque Qibo~0.1.11 no incluye ninguno. Elige la disposición que minimiza la distancia de acoplamiento de las interacciones, con búsqueda exhaustiva hasta un límite, de modo que encuentra una sin SWAP cuando existe. También fusiona las rotaciones consecutivas del mismo eje. Las pruebas comprueban que la distribución del qubit medido se conserva para las tres arquitecturas y varias topologías.
+  \item \textbf{Simulador del dispositivo.} Ejecuta los circuitos transpilados con ruido y error de lectura configurables.
+  \item \textbf{Adaptador de Qililab.} Normaliza los counts y valida los qubits físicos; solo se ha validado con simulaciones en memoria, nunca en una QPU.
+\end{itemize}
 
 \section{Implementación del modelo y controlador de QML Workbench}
-\pending{Describir las capas libres de Qt en \texttt{src/workbench/model/} y \texttt{src/workbench/controller/}, la ejecución CLI sin interfaz (\texttt{src/workbench/run.py}) y la paridad exacta con la fase C.}
+El modelo y los dos controladores (\texttt{WorkflowController} y \texttt{WorkspaceController}) no dependen de Qt, lo que permite probarlos sin interfaz. Los nodos integrados son:
+\begin{itemize}
+  \item \textbf{Dataset}, que carga datos integrados o CSV;
+  \item \textbf{QML}, que parte los datos, los preprocesa y entrena el algoritmo elegido;
+  \item \textbf{Procesado de resultados}, que calcula las métricas, las referencias y las curvas;
+  \item \textbf{Resultados}, que muestra y exporta el informe.
+\end{itemize}
+
+El ejecutor sin interfaz (\texttt{python -m src.workbench.run}) ejecuta una plantilla o un \texttt{.qmlflow} desde la línea de órdenes.
+
+Un flujo configurado como un experimento de la fase C reproduce sus particiones, su checkpoint y su accuracy de test. Solo difieren los pesos que no influyen en la salida de \texttt{v1}, porque su valor es arbitrario.
 
 \section{Implementación de la vista en PySide6}
-\pending{Describir los componentes gráficos de \texttt{src/workbench/view/} (lienzo, paleta, formularios dinámicos, panel de resultados, exportación JSON/CSV y \texttt{GuiDispatcher}).}
+La vista se compone de:
+\begin{itemize}
+  \item el lienzo de nodos, con arrastre de conexiones y cuadrícula;
+  \item la paleta;
+  \item los formularios dinámicos con su panel de estimación;
+  \item los paneles de resultados con gráficas de Matplotlib;
+  \item la ventana de informe completo;
+  \item la barra de proyectos;
+  \item la página de inicio.
+\end{itemize}
+Los eventos de los hilos del controlador se llevan al hilo de la interfaz con un distribuidor basado en señales de Qt (\texttt{GuiDispatcher}).
+
+Los iconos, incluido el de la aplicación, se dibujan como vectores. Las pestañas se dimensionan con la fuente en negrita, para que no cambien de tamaño al seleccionarlas. La aplicación se distribuye como ejecutable de Windows, con una opción \texttt{--selftest} que ejecuta la plantilla sin ventana.
 
 \section{Integración entre capas}
-\pending{Explicar el flujo completo desde el grafo de QML Workbench y los scripts de \texttt{experiments/} hasta los motores de ejecución y la persistencia de resultados.}
+Un experimento recorre el mismo camino tanto si se lanza desde la ventana como desde un script:
+\begin{enumerate}
+  \item carga y partición (\texttt{src/datasets.py});
+  \item evaluador de la arquitectura elegida (\texttt{FastEvaluator} o \texttt{AnsatzEvaluator});
+  \item entrenamiento (\texttt{train\_variational\_qcnn});
+  \item métricas y referencias (\texttt{src/metrics.py} y \texttt{src/classical\_baseline.py});
+  \item persistencia.
+\end{enumerate}
+En la ventana, el controlador ejecuta ese camino en un hilo y la vista se actualiza con sus eventos. En los scripts, cada condición se guarda como JSON y los scripts de análisis derivan de ellos las tablas y figuras. Un checkpoint entrenado puede enviarse después al simulador del dispositivo o a Qililab con \texttt{experiments/run\_hardware\_inference.py}.
 
 \section{Pruebas}
-\pending{Documentar la suite completa de pruebas unitarias y de integración (\texttt{tests/}, incluida la vista Qt en modo \texttt{offscreen}), equivalencia con Qibo, reproducibilidad, cono de luz y preparación BSC.}
+La suite (\texttt{tests/}) tiene 212 pruebas, que pasan tanto en Python~3.14.3 como en Python~3.10.11, con la plataforma Qt \texttt{offscreen}. Cubren:
+\begin{itemize}
+  \item \textbf{Circuitos:} las codificaciones, la convolución y el pooling, y la equivalencia del simulador vectorizado y de las tres arquitecturas con Qibo.
+  \item \textbf{Gradientes:} la comprobación del parameter-shift por diferencias finitas.
+  \item \textbf{Entrenamiento:} los optimizadores y la ruta QGD.
+  \item \textbf{Datos y resultados:} la reproducción de las huellas de partición y la regeneración idéntica de las tablas del informe de resultados.
+  \item \textbf{Hardware:} la preparación para hardware (descomposiciones exactas, routing, mitigación y adaptador de Qililab simulado).
+  \item \textbf{Estimación:} el recuento de circuitos de la estimación de tiempos frente a entrenamientos reales.
+  \item \textbf{Aplicación:} su modelo, sus controladores y su vista, incluidas la interacción con el ratón y las fronteras MVC.
+  \item \textbf{Experimentos:} los scripts de experimentación, con pruebas de humo.
+\end{itemize}
 
 \section{Limitaciones de implementación}
-\pending{Registrar características no implementadas y decisiones técnicas pendientes.}
+\begin{itemize}
+  \item La clasificación es binaria y no hay minibatches en la aplicación.
+  \item El pooling es lógico: se simula el registro completo.
+  \item El ruido modelado es depolarizante local con error de lectura; no hay \emph{amplitude damping} ni \emph{phase damping}.
+  \item El adaptador de Qililab no se ha validado en una QPU. Las puertas nativas, la topología y los tiempos del BSC son supuestos.
+  \item La aplicación no tiene deshacer y rehacer, ni nodos de comparación o de preprocesado.
+  \item Solo hay un algoritmo integrado (la QCNN, con tres arquitecturas).
+  \item La versión exacta CPython~3.10.13 no se ha probado; el entorno disponible es 3.10.11.
+\end{itemize}

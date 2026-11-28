@@ -1,32 +1,142 @@
 \chapter{Análisis del sistema de información}
+\label{chap:analisis}
 
 \section{Contexto y usuarios}
-\pending{Identificar investigadores, estudiantes, desarrolladores, tutores y otros perfiles relevantes.}
+Se identifican tres perfiles de usuario:
+\begin{itemize}
+  \item \textbf{Investigador o estudiante.} Configura y ejecuta experimentos, compara resultados y los exporta. No tiene por qué conocer el código.
+  \item \textbf{Tutor o evaluador.} Consulta resultados, comprueba cómo se obtuvieron y repite experimentos.
+  \item \textbf{Desarrollador.} Incorpora algoritmos, nodos, conjuntos de datos o backends de ejecución.
+\end{itemize}
+La plataforma es una aplicación de escritorio de un solo usuario. No hay cuentas, permisos ni datos compartidos en red.
 
 \section{Problema del flujo experimental actual}
-\pending{Describir la dispersión de scripts, configuraciones y resultados que motiva la plataforma.}
+En las primeras etapas del proyecto cada experimento era un script con sus propios argumentos, su propia carga de datos y su propio formato de salida. Al revisar el repositorio se encontraron cinco implementaciones de las métricas binarias y dos de la carga y el preprocesado de datos. Comparar dos condiciones exigía leer el código de ambos scripts, y nada impedía, salvo la disciplina, ajustar el preprocesado con todos los datos o elegir el modelo mirando test. La plataforma convierte esas reglas en propiedades del sistema.
 
 \section{Ciclo de vida de un experimento}
-\pending{Analizar creación, configuración, validación, ejecución, seguimiento, evaluación, persistencia y comparación.}
+\begin{enumerate}
+  \item \textbf{Creación:} desde una plantilla o un flujo vacío.
+  \item \textbf{Configuración:} datos, partición y semilla, preprocesado, algoritmo y arquitectura, optimizador, ejecución (exacta, shots o ruido) y presupuesto.
+  \item \textbf{Validación de la configuración:} antes de ejecutar, con errores explícitos.
+  \item \textbf{Estimación:} tiempo de simulación local y coste en hardware antes de lanzar.
+  \item \textbf{Ejecución:} en segundo plano, con progreso por nodo y cancelación.
+  \item \textbf{Selección del modelo:} solo con validation.
+  \item \textbf{Evaluación:} test una vez y referencias clásicas.
+  \item \textbf{Persistencia:} el proyecto (\texttt{.qmlflow}) y el informe (JSON y CSV).
+  \item \textbf{Comparación:} entre proyectos abiertos en paralelo o, para estudios sistemáticos, con los scripts de análisis.
+\end{enumerate}
 
 \section{Casos de uso}
-\pending{Especificar casos de uso para gestionar modelos, datasets, experimentos, ejecuciones, resultados y exportaciones.}
+\begin{itemize}
+  \item \textbf{CU-01:} crear un proyecto desde una plantilla o vacío.
+  \item \textbf{CU-02:} abrir, guardar y cerrar proyectos, con varios abiertos a la vez.
+  \item \textbf{CU-03:} añadir, conectar, desconectar, renombrar y eliminar nodos del flujo.
+  \item \textbf{CU-04:} seleccionar el conjunto de datos (Iris binario, Breast Cancer o CSV propio).
+  \item \textbf{CU-05:} configurar la partición, el preprocesado, el algoritmo, la arquitectura, el optimizador y la ejecución.
+  \item \textbf{CU-06:} estimar el tiempo de un entrenamiento antes de ejecutarlo.
+  \item \textbf{CU-07:} ejecutar el flujo o un nodo, seguir el progreso y cancelar.
+  \item \textbf{CU-08:} consultar métricas, curvas, matrices de confusión y configuración.
+  \item \textbf{CU-09:} exportar el informe a JSON o CSV.
+  \item \textbf{CU-10:} repetir un experimento sistemático y analizar sus resultados (scripts de \texttt{experiments/}).
+  \item \textbf{CU-11:} ejecutar la inferencia de un modelo entrenado en hardware o en el simulador del dispositivo.
+\end{itemize}
 \placeholderfigure{Diagrama de casos de uso}{6cm}
 
 \section{Requisitos funcionales}
-\pending{Definir requisitos verificables de gestión de usuarios, modelos, datasets, ejecuciones, resultados y comparación.}
+\begin{itemize}
+  \item \textbf{RF-01:} representar un experimento como un grafo dirigido acíclico de nodos con puertos tipados y rechazar las conexiones incompatibles o que creen ciclos.
+  \item \textbf{RF-02:} cargar conjuntos de datos binarios integrados y CSV numéricos con una columna de etiqueta.
+  \item \textbf{RF-03:} partir los datos de forma estratificada, con porcentajes y semilla configurables, y ajustar el preprocesado (estandarización, PCA y min-max) solo con train.
+  \item \textbf{RF-04:} entrenar la QCNN con distintas arquitecturas, codificaciones y optimizadores, en ejecución exacta, con shots o con ruido.
+  \item \textbf{RF-05:} seleccionar el modelo solo con validation y evaluar test una única vez.
+  \item \textbf{RF-06:} calcular métricas por partición y referencias clásicas (clase mayoritaria y regresión logística) con las mismas características.
+  \item \textbf{RF-07:} estimar el tiempo de simulación local y el coste en hardware antes de ejecutar.
+  \item \textbf{RF-08:} ejecutar en segundo plano, informar del progreso y permitir cancelar, también a mitad de un paso.
+  \item \textbf{RF-09:} guardar y abrir proyectos y exportar informes con la configuración y la procedencia.
+  \item \textbf{RF-10:} recalcular solo lo que ha cambiado (caché por nodo).
+  \item \textbf{RF-11:} trabajar con varios proyectos abiertos a la vez.
+  \item \textbf{RF-12:} transpilar los circuitos a una topología y unas puertas nativas, ejecutarlos por lotes y mitigar el error de lectura.
+\end{itemize}
 
 \section{Requisitos no funcionales}
-\pending{Definir requisitos de reproducibilidad, modularidad, extensibilidad, usabilidad, rendimiento, trazabilidad y mantenibilidad.}
+\begin{itemize}
+  \item \textbf{RNF-01 Reproducibilidad.} Los mismos datos, semillas y configuración producen exactamente los mismos resultados. Las particiones se identifican por huellas SHA-256 y se distinguen la semilla de datos, la de inicialización y la de ejecución.
+  \item \textbf{RNF-02 Trazabilidad.} Todo resultado conserva la configuración completa, la revisión del código y el comando que lo produjo.
+  \item \textbf{RNF-03 Modularidad.} El núcleo experimental no depende de la interfaz. En la aplicación, el modelo y el controlador no dependen de Qt.
+  \item \textbf{RNF-04 Extensibilidad.} Un algoritmo, nodo o plantilla nuevos se registran sin modificar las capas comunes.
+  \item \textbf{RNF-05 Usabilidad.} Los parámetros se presentan como formularios generados a partir de su esquema; los errores se muestran donde se producen y las operaciones largas no bloquean la interfaz.
+  \item \textbf{RNF-06 Rendimiento.} La simulación de la QCNN de cuatro qubits debe permitir estudios con miles de entrenamientos en un equipo personal.
+  \item \textbf{RNF-07 Portabilidad.} El código es compatible con Python~3.10 (entorno del BSC). La aplicación se distribuye como ejecutable de Windows.
+  \item \textbf{RNF-08 Mantenibilidad.} Hay pruebas automáticas de todas las capas, incluidas las fronteras del patrón MVC.
+\end{itemize}
 
 \section{Datos gestionados}
-\pending{Identificar datasets, configuraciones, modelos, ejecuciones, métricas, logs y artefactos.}
+\begin{itemize}
+  \item \textbf{Conjuntos de datos:} características, etiquetas y procedencia.
+  \item \textbf{Particiones:} índices implícitos por semilla, tamaños y huellas.
+  \item \textbf{Configuraciones:} parámetros de cada nodo e hiperparámetros efectivos.
+  \item \textbf{Modelos:} arquitectura y pesos inicial y del checkpoint.
+  \item \textbf{Ejecuciones:} historial por paso, circuitos consumidos y motivo de parada.
+  \item \textbf{Métricas e informes:} métricas por partición, referencias, curvas, matrices de confusión y predicciones por muestra.
+  \item \textbf{Procedencia:} revisión, estado del árbol de trabajo, versiones de las bibliotecas y comando.
+  \item \textbf{Proyectos:} flujos \texttt{.qmlflow} en JSON.
+\end{itemize}
 
 \section{Restricciones}
-\pending{Documentar simulación local, CPU, parameter-shift, shots, ruido, número de qubits y alcance inicial.}
+\begin{itemize}
+  \item \textbf{Ejecución:} la simulación es local en CPU y el estado se simula completo (el pooling es lógico, no reduce el registro).
+  \item \textbf{Tamaño:} la QCNN tiene cuatro qubits y la clasificación es binaria.
+  \item \textbf{Coste del gradiente:} el gradiente por parameter-shift repite el circuito por cada aparición de cada peso.
+  \item \textbf{Ruido:} el modelo de ruido es depolarizante local con error de lectura simétrico.
+  \item \textbf{Hardware real:} depende de la concesión de acceso al BSC; las puertas nativas, la topología y los tiempos son supuestos hasta medirlos.
+\end{itemize}
 
 \section{Alcance funcional}
-\pending{Separar capacidades generales de la plataforma, capacidades específicas de la QCNN y extensiones futuras.}
+\begin{itemize}
+  \item \textbf{Capacidades generales de la plataforma:}
+  \begin{itemize}
+    \item el grafo de nodos y su motor con caché;
+    \item el pipeline de datos;
+    \item las métricas y las referencias;
+    \item la estimación de tiempos;
+    \item la persistencia y la exportación;
+    \item la gestión de varios proyectos.
+  \end{itemize}
+  \item \textbf{Capacidades específicas de la QCNN:}
+  \begin{itemize}
+    \item las tres arquitecturas;
+    \item las codificaciones angular y de fase;
+    \item el simulador vectorizado;
+    \item el entrenamiento variacional y la ruta QGD.
+  \end{itemize}
+  \item \textbf{Extensiones futuras:}
+  \begin{itemize}
+    \item un segundo algoritmo QML;
+    \item nodos de comparación y de preprocesado;
+    \item ejecución en hardware desde la aplicación;
+    \item clasificación multiclase.
+  \end{itemize}
+\end{itemize}
 
 \section{Criterios de aceptación}
-\pending{Relacionar cada requisito con una comprobación, una prueba o un resultado observable.}
+Cada requisito se acepta mediante una comprobación automática del repositorio:
+\begin{center}
+\small
+\begin{tabular}{lp{10.6cm}}
+\toprule
+Requisito & Comprobación \\
+\midrule
+RF-01 & \texttt{tests/test\_workbench.py}: conexiones tipadas, ciclos rechazados y ramificación. \\
+RF-02, RF-03 & \texttt{tests/test\_datasets.py}: preprocesado ajustado en train; las 132 huellas de las fases B y C se reproducen. \\
+RF-04, RF-05 & \texttt{tests/test\_variational\_training.py} y \texttt{tests/test\_qcnn\_architectures.py}: optimizadores, checkpoint por validation y equivalencia con Qibo. \\
+RF-06 & \texttt{tests/test\_datasets.py} y paridad de la Workbench con la fase C. \\
+RF-07 & \texttt{tests/test\_runtime\_estimation.py}: el recuento de circuitos coincide con entrenamientos reales. \\
+RF-08 & Cancelación a mitad de paso y estado «Deteniendo» (\texttt{tests/test\_runtime\_estimation.py}, \texttt{tests/test\_workbench.py}). \\
+RF-09, RF-10, RF-11 & \texttt{tests/test\_workbench.py}: persistencia, caché e invalidación, y varios proyectos (\texttt{WorkspaceControllerTests}). \\
+RF-12 & \texttt{tests/test\_hardware\_preparation.py}: descomposiciones exactas y conservación de la distribución medida tras el routing. \\
+RNF-01, RNF-02 & Huellas de partición y procedencia en cada manifiesto; tablas del informe regeneradas idénticas (\texttt{tests/test\_experiment\_clis.py}). \\
+RNF-03, RNF-08 & \texttt{ArchitectureTests}: fronteras MVC, estilo de importación y ausencia de PyTorch. \\
+RNF-07 & Suite completa en Python~3.10.11 y \texttt{--selftest} del ejecutable. \\
+\bottomrule
+\end{tabular}
+\end{center}
