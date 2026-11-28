@@ -1,15 +1,28 @@
 # QML Workbench
 
-QML Workbench es una plataforma de escritorio para **experimentar con modelos de aprendizaje automático cuántico (QML)**. Permite montar un experimento como un flujo de nodos (datos, modelo, evaluación y resultados), ejecutarlo en simulación o prepararlo para hardware cuántico real, y obtener resultados reproducibles y comparables con referencias clásicas, sin necesidad de programar.
+QML Workbench es una aplicación de escritorio para **experimentar con modelos de aprendizaje automático cuántico (QML)** sin necesidad de programar. Un experimento se monta como un flujo de nodos: unos datos, un modelo, su evaluación y un informe. La plataforma lo ejecuta en un simulador cuántico, lo compara con referencias clásicas y guarda todo lo necesario para repetirlo. El mismo modelo puede prepararse después para un procesador cuántico real.
 
-## ¿Qué puedes hacer?
+```
+ ┌──────────┐     ┌──────────────┐     ┌────────────────────────┐     ┌────────────┐
+ │ Dataset  │ ──▶ │ Modelo (QML) │ ──▶ │ Procesado de resultados│ ──▶ │ Resultados │
+ └──────────┘     └──────────────┘     └────────────────────────┘     └────────────┘
+  datos            partición,           métricas y referencias          informe y
+                   entrenamiento        clásicas                        exportación
+```
 
-- Entrenar y evaluar modelos cuánticos de clasificación con tus datos o con conjuntos integrados.
-- Comparar optimizadores, codificaciones, variantes de modelo y modos de ejecución (exacto, shots y ruido).
-- Estimar el tiempo y el coste de un experimento antes de lanzarlo.
-- Repetir cualquier experimento con los mismos resultados.
-- Preparar la ejecución en procesadores cuánticos reales.
-- Añadir tus propios modelos, nodos y conjuntos de datos.
+## Qué puedes hacer
+
+- **Entrenar y evaluar** clasificadores cuánticos con conjuntos de datos integrados o con tus propios CSV.
+- **Comparar** modelos y sus variantes, codificaciones de datos, optimizadores y modos de ejecución: exacta, con shots y con ruido.
+- **Saber antes de ejecutar** cuánto tardará un experimento en tu equipo y cuánto costaría en hardware real.
+- **Confiar en los resultados**, porque la plataforma impide por diseño los errores metodológicos habituales:
+  - el preprocesado se ajusta solo con los datos de entrenamiento;
+  - el modelo se elige con validación;
+  - el test se evalúa una única vez;
+  - siempre hay referencias clásicas con las que comparar.
+- **Repetir** cualquier experimento y obtener exactamente el mismo resultado.
+- **Llevar** un modelo entrenado a un procesador cuántico real.
+- **Ampliar** la plataforma con tus propios modelos, nodos y conjuntos de datos.
 
 ## Por dónde empezar
 
@@ -25,61 +38,45 @@ QML Workbench es una plataforma de escritorio para **experimentar con modelos de
 
 **Primeros pasos**
 
-- [Instalación](Instalacion): Instalar la plataforma como usuario (ejecutable) o como desarrollador (entorno Python).
-- [Tu primer experimento](Primer-experimento): Recorrido guiado de diez minutos: de abrir la aplicación a leer un resultado.
-- [Conceptos clave de la plataforma](Conceptos-clave): El vocabulario mínimo para usarla: proyecto, flujo, nodo, modelo, ejecución, informe.
+- [Instalación](Instalacion): instalar la plataforma como usuario (ejecutable) o como desarrollador (entorno Python).
+- [Tu primer experimento](Primer-experimento): recorrido guiado de diez minutos, desde abrir la aplicación hasta leer un resultado.
+- [Conceptos clave de la plataforma](Conceptos-clave): el vocabulario mínimo para usarla (proyecto, flujo, nodo, modelo, ejecución e informe).
 
 **Fundamentos**
 
-- [Computación cuántica en breve](Computacion-cuantica-en-breve): Lo imprescindible para entender los modelos: qubits, puertas, circuitos y medida.
-- [Aprendizaje automático cuántico](Aprendizaje-automatico-cuantico): Qué es un modelo de QML y en qué se parece y diferencia de uno clásico.
-- [Codificación de datos](Codificacion-de-datos): Cómo un dato clásico se convierte en un estado cuántico.
-- [Entrenamiento y optimizadores](Entrenamiento-y-optimizadores): Cómo aprende un modelo variacional y qué optimizador elegir.
-- [Ejecución: exacta, con shots y con ruido](Ejecucion-exacta-shots-y-ruido): Qué simula cada modo de ejecución y cuándo usarlo.
-- [Evaluación y métricas](Evaluacion-y-metricas): Cómo saber si un modelo funciona de verdad.
+- [Computación cuántica en breve](Computacion-cuantica-en-breve): qubits, puertas, circuitos y medida.
+- [Aprendizaje automático cuántico](Aprendizaje-automatico-cuantico): qué es un modelo de QML y en qué se diferencia de uno clásico.
+- [Codificación de datos](Codificacion-de-datos): cómo un dato clásico se convierte en un estado cuántico.
+- [Entrenamiento y optimizadores](Entrenamiento-y-optimizadores): cómo aprende un modelo y qué optimizador elegir.
+- [Ejecución: exacta, con shots y con ruido](Ejecucion-exacta-shots-y-ruido): qué simula cada modo y cuándo usarlo.
+- [Evaluación y métricas](Evaluacion-y-metricas): cómo saber si un modelo funciona de verdad.
 
 **Modelos**
 
-- [Catálogo de modelos](Catalogo-de-modelos): Qué modelos ofrece la plataforma y cómo compararlos.
-- [Modelo: red convolucional cuántica (QCNN)](Modelo-QCNN): El primer modelo de la plataforma: estructura, variantes y cuándo usarlo.
-- [Plantilla de página de modelo](Plantilla-de-modelo): Estructura común que debe seguir la página de cada modelo nuevo.
+- [Catálogo de modelos](Catalogo-de-modelos): qué modelos hay y cómo elegir.
+- [Modelo: red convolucional cuántica (QCNN)](Modelo-QCNN): estructura, variantes y cuándo usarla.
+- [Plantilla de página de modelo](Plantilla-de-modelo): estructura común para documentar un modelo nuevo.
 
 **Guía de uso**
 
-- [La interfaz](La-interfaz): Recorrido por la ventana: barra superior, pestañas, paleta, lienzo, parámetros y paneles.
-- [Flujos y nodos](Flujos-y-nodos): Construir y editar flujos de trabajo.
-- [Trabajar con datos](Datos): Conjuntos integrados, CSV propios y cómo se parten y preprocesan.
-- [Configurar y ejecutar un modelo](Configurar-y-ejecutar): Parámetros del nodo de modelo, estimación de tiempos, ejecución y cancelación.
-- [Resultados y exportación](Resultados-y-exportacion): Leer el informe y exportarlo.
-- [Proyectos](Proyectos): Guardar, abrir y trabajar con varios proyectos a la vez.
+- [La interfaz](La-interfaz) · [Flujos y nodos](Flujos-y-nodos) · [Trabajar con datos](Datos) · [Configurar y ejecutar un modelo](Configurar-y-ejecutar) · [Resultados y exportación](Resultados-y-exportacion) · [Proyectos](Proyectos)
 
 **Experimentación avanzada**
 
-- [Buenas prácticas experimentales](Buenas-practicas): Cómo diseñar un experimento cuyas conclusiones se sostengan.
-- [Experimentos por lotes (línea de órdenes)](Experimentos-por-lotes): Lanzar estudios sistemáticos con los scripts y en clúster.
-- [Reproducibilidad](Reproducibilidad): Repetir un experimento y comprobar que da lo mismo.
-- [Formato de resultados](Formato-de-resultados): Estructura de los archivos que produce la plataforma.
+- [Buenas prácticas experimentales](Buenas-practicas) · [Experimentos por lotes](Experimentos-por-lotes) · [Reproducibilidad](Reproducibilidad) · [Formato de resultados](Formato-de-resultados)
 
 **Hardware cuántico**
 
-- [Ejecutar en hardware real](Ejecutar-en-hardware-real): Qué cambia al pasar de la simulación a un procesador cuántico.
-- [Transpilación](Transpilacion): Adaptar un circuito a la topología y a las puertas nativas.
-- [Backends de ejecución](Backends): Simuladores y proveedores de hardware disponibles.
+- [Ejecutar en hardware real](Ejecutar-en-hardware-real) · [Transpilación](Transpilacion) · [Backends de ejecución](Backends)
 
 **Desarrollo**
 
-- [Arquitectura del software](Arquitectura): Cómo está organizada la plataforma por dentro.
-- [Mapa del código](Mapa-del-codigo): Qué hay en cada carpeta y en cada módulo.
-- [Añadir un modelo](Anadir-un-modelo): Incorporar un algoritmo nuevo paso a paso.
-- [Añadir un nodo o una plantilla](Anadir-un-nodo): Ampliar el editor de flujos.
-- [Añadir un conjunto de datos o un backend](Anadir-un-dataset-o-backend): Ampliar los datos y los destinos de ejecución.
-- [Pruebas](Pruebas): Ejecutar y ampliar la batería de pruebas.
-- [Contribuir](Contribuir): Normas para proponer cambios.
+- [Arquitectura del software](Arquitectura) · [Mapa del código](Mapa-del-codigo) · [Añadir un modelo](Anadir-un-modelo) · [Añadir un nodo o una plantilla](Anadir-un-nodo) · [Añadir datos o un backend](Anadir-un-dataset-o-backend) · [Pruebas](Pruebas) · [Contribuir](Contribuir)
 
 **Referencia**
 
-- [Catálogo de nodos](Catalogo-de-nodos): Referencia de cada nodo: entradas, salidas y parámetros.
-- [Línea de órdenes](Linea-de-ordenes): Referencia de los comandos y scripts.
-- [Limitaciones conocidas](Limitaciones): Lo que la plataforma no hace (todavía).
-- [Glosario](Glosario): Términos de QML y de la plataforma.
-- [Preguntas frecuentes](Preguntas-frecuentes): Respuestas cortas a dudas habituales.
+- [Catálogo de nodos](Catalogo-de-nodos) · [Línea de órdenes](Linea-de-ordenes) · [Limitaciones conocidas](Limitaciones) · [Glosario](Glosario) · [Preguntas frecuentes](Preguntas-frecuentes)
+
+## Licencia
+
+QML Workbench se distribuye bajo la licencia GNU LGPL 2.1 (archivo `LICENSE` del repositorio).

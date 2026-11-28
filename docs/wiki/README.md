@@ -1,6 +1,6 @@
 # Wiki de QML Workbench
 
-**Estado: esqueleto (28-nov-2026).** Están la portada (`Home.md`), la barra lateral (`_Sidebar.md`) y una página por tema con sus apartados. El contenido está por escribir.
+**Estado (28-nov-2026):** escritas la portada (`Home.md`), [Instalación](Instalacion.md) y [Tu primer experimento](Primer-experimento.md). El resto de páginas son esqueleto, con sus apartados por escribir.
 
 ## Qué es y qué no es
 
