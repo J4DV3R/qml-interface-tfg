@@ -42,8 +42,10 @@
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\footrulewidth}{0pt}
 
+% Ragged right: placeholders often contain long unbreakable paths in \texttt
+% that would otherwise overflow the right margin.
 \newcommand{\pending}[1]{%
-  \par\medskip\noindent\textit{Contenido pendiente: #1}\par\medskip
+  \par\medskip{\raggedright\noindent\textit{Contenido pendiente: #1}\par}\medskip
 }
 
 \newcommand{\placeholderfigure}[2]{%
