@@ -76,7 +76,7 @@ devuelve una nota concreta para que el coordinador decida.
 - **Compatibilidad Python 3.10.13:** conserva sintaxis y APIs compatibles con
   CPython 3.10.13 (usa `from __future__ import annotations`, evita imports
   exclusivos de Python 3.11+).
-- La suite completa pasa **197 pruebas OK** (28-nov-2026, árbol sucio basado en `60d870c`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42, 44 y 45 del log; la versión de parche 3.10.13 sigue sin validarse). Consulta `AGENTS.md` y
+- La suite completa pasa **212 pruebas OK** (28-nov-2026, árbol sucio basado en `c56c192`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42-46 del log; la versión de parche 3.10.13 sigue sin validarse). Consulta `AGENTS.md` y
   `docs/TFG-technical-log.md` (§§ 30-42) para el detalle vigente.
 - **Ruido corregido:** el modo por defecto es `density_matrix` exacto con
   `PauliNoiseChannel` y shots independientes (`legacy_shared_trajectory` se
@@ -94,7 +94,7 @@ devuelve una nota concreta para que el coordinador decida.
   petición explícita. Para validar, ejecuta solo las pruebas relacionadas y con
   aprobación (usa `QT_QPA_PLATFORM=offscreen` para pruebas de Workbench).
 - No instales paquetes ni modifiques `requirements.txt` (alineado a
-  `origin/python3.10-variation` + `PySide6==6.12.0`, aprobado el 25-nov) sin
+  la rama `python3.10-variation` (integrada en `main` con `b5abe03`; eliminada el 28-nov-2026) + `PySide6==6.12.0`, aprobado el 25-nov) sin
   aprobación. `qml_env\Scripts\python.exe` es el entorno local verificado.
 - No hagas commits, pushes ni cambios globales.
 

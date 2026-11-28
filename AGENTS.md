@@ -28,6 +28,14 @@ reunión, una validación ni un resultado.
 
 ## 3. Estado del entrenamiento: legado híbrido y nueva ruta QGD
 
+- **Decisiones de la tutoría (comunicadas por el responsable el 28-nov-2026;
+  `docs/tutor-briefing-2026-11-28.md`):** la línea de entrenamiento
+  principal es la **variacional**; QGD **no** es la principal y se conserva
+  como opción de la plataforma. El requisito de «no híbrido» se refería a QGD
+  y queda resuelto. Se **compararán las tres arquitecturas** (fase D, diseño
+  pendiente de pre-registro). El alcance en el BSC se concretará con las
+  ejecuciones. El siguiente algoritmo QML está por decidir. El piloto en
+  hardware real se lanzó el 24-nov; sus resultados no están en el repositorio.
 - **Legado híbrido (implementado y evaluado históricamente):** Qibo construye y
   ejecuta el circuito; PyTorch mantiene los pesos, el grafo de autograd y Adam o
   SGD actualiza los parámetros. El backward usa parameter-shift. Está en
@@ -41,12 +49,12 @@ reunión, una validación ni un resultado.
   usa el simulador Qibo, no un proveedor de hardware. El CLI está en
   `experiments/run_quantum_training.py`. La suite de 92 pruebas se reejecutó
   en `bc877bd` limpio el 12 de noviembre de 2026 (OK). La validación más
-  reciente pasó la suite completa de 197 pruebas el 28 de noviembre de 2026
-  sobre un árbol de trabajo sucio basado en `60d870c` (estimación de tiempos,
-  cancelación dentro de la simulación y rediseño de la Workbench, sección 42
-  del log; plataforma Qt `offscreen`) tanto en `qml_env` (Python 3.14.3) como
-  en `.venv-py310` (Python 3.10.11); 73, 88, 92, 124, 138, 157, 176, 180, 189, 190 y 196 son
-  conteos históricos.
+  reciente pasó la suite completa de 212 pruebas el 28 de noviembre de 2026
+  sobre un árbol de trabajo sucio basado en `c56c192` (núcleo NumPy único de
+  datos/métricas/baselines y ruta de hardware por arquitectura, sección 46 del
+  log; plataforma Qt `offscreen`) tanto en `qml_env` (Python 3.14.3) como en
+  `.venv-py310` (Python 3.10.11); 73, 88, 92, 124, 138, 157, 176, 180, 189,
+  190, 196 y 197 son conteos históricos.
 - **Nueva línea variacional (implementada, validada unitariamente y evaluada
   en simulación):** `src/fast_qcnn.py` (simulador NumPy vectorizado, idéntico a Qibo
   con error < 1e-10, ~76 veces más rápido) y `src/variational_training.py`
@@ -86,7 +94,9 @@ reunión, una validación ni un resultado.
   pesos sin efecto). `v1` se conserva intacto para reproducir A-C. Evidencia:
   `results/diagnostics/light-cone-v1-param-pool/` y `light-cone-qibo/`. La
   comparación de las tres arquitecturas con el protocolo de la fase C está
-  pendiente de la tutoría (decisión 6).
+  **decidida** (28-nov) y el código está preparado (`--architecture` en el
+  benchmark, los jobs, la inferencia en hardware y el coste); falta su
+  pre-registro y ejecución (fase D).
 - **Ruido corregido:** desde el 12 de noviembre de 2026 el ruido por defecto
   es un canal local exacto (matriz de densidad, `PauliNoiseChannel`) con
   shots independientes. Los JSON M5/screens se generaron con el modo
@@ -111,7 +121,8 @@ reunión, una validación ni un resultado.
   registros, procesa counts, calcula pérdidas, acumula gradientes, selecciona
   por validación y controla el bucle. El módulo `src/quantum_training.py` no
   importa PyTorch, aunque el runner recibe los datos de `src/datasets.py` y
-  convierte sus tensores a NumPy.
+  convierte sus tensores a NumPy. Desde el 28-nov QGD es una opción de la
+  plataforma, no la línea principal.
 - M5 no proporciona adaptador de proveedor, transpilación/routing ni validación
   de conectividad/base de puertas para dispositivo. El ruido `p=0.001` es una
   sensibilidad del simulador, no una calibración de hardware.
@@ -177,10 +188,16 @@ JSON de resultados y su configuración.
 - `src/execution.py`: `ExecutionConfig` para simulación exacta, shots, ruido
   depolarizante y semilla.
 - `src/training.py`: bucle clásico con Adam o SGD; legado híbrido.
-- `src/metrics.py`: accuracy, precision, recall y F1 para etiquetas `-1/+1`.
-- `src/classical_baseline.py`: regresión logística externa al motor QML.
-- `src/datasets.py`: particionado estratificado, normalización solo con train,
-  Iris binario y Breast Cancer con PCA ajustado solo con train.
+- `src/metrics.py`: implementación única (NumPy) de las métricas binarias
+  `-1/+1` (accuracy, precision, recall, F1, accuracy balanceada, confusión) y
+  MSE; `classification_metrics` conserva la API de tensores del legado.
+- `src/classical_baseline.py`: clase mayoritaria y regresión logística
+  ajustadas en train (NumPy); `run_logistic_baseline` es el envoltorio del legado.
+- `src/datasets.py`: núcleo NumPy único de carga, partición estratificada y
+  preprocesado ajustado solo en train (Iris binario, Breast Cancer con PCA),
+  usado por los experimentos y por la Workbench; los cargadores de tensores del
+  legado importan PyTorch solo al llamarse. `tests/test_datasets.py` comprueba
+  que reproduce las 132 huellas de partición de las fases B y C (sección 46).
 - `experiments/compare_execution.py`: barrido comparativo de ejecución.
 - `experiments/diagnose_convergence.py`: diagnóstico de convergencia exacta.
 - `experiments/run_final_qcnn.py`: batería focalizada de cierre.
@@ -189,7 +206,8 @@ JSON de resultados y su configuración.
 - `experiments/compare_qgd_adam.py`: runner pareado Adam–QGD y QGD-only; generó
   los screens S0/G0/U0.
 - `experiments/run_variational_benchmark.py`: benchmark multi-semilla de la
-  línea variacional (test una sola vez, baselines, procedencia con hash del diff).
+  línea variacional (test una sola vez, baselines, procedencia con hash del diff;
+  `--architecture` para `v1-param-pool` y `qibo`, `v1` por defecto).
 - `experiments/analyze_variational_benchmark.py`: resumen estadístico
   (media, sd, IC bootstrap, diferencias pareadas, curvas) derivado de los JSON.
 - `experiments/analyze_partitions.py`: análisis por partición de la fase C
@@ -215,11 +233,11 @@ JSON de resultados y su configuración.
   qubits), `experiments/run_hardware_inference.py`,
   `experiments/estimate_hardware_cost.py`, `experiments/make_variational_jobs.py`,
   `slurm/` (marcadores pendientes), `results/hardware/local-pilot/` y
-  `tests/test_hardware_preparation.py` (21 pruebas). `hardware_cost` acepta
-  `weight_degrees` para contar circuitos de cualquier arquitectura (lo usa
-  `src/runtime_estimation.py`), pero `v1-param-pool` y `qibo` aún no están
-  integradas en el transpilador, en `run_hardware_inference.py` ni en
-  `experiments/estimate_hardware_cost.py`.
+  `tests/test_hardware_preparation.py` (21 pruebas). Las tres arquitecturas
+  recorren la misma ruta: el transpilador descompone `RXX/RYY/RZZ`,
+  `run_hardware_inference.py` lee la arquitectura de cada checkpoint y mide su
+  qubit de lectura, y `estimate_hardware_cost.py --architecture` genera
+  `docs/bsc/cost-estimates-<arquitectura>.md/json` (sección 46).
 - `src/runtime_estimation.py`: estimación del tiempo de un entrenamiento sin
   ejecutarlo; simulación local (recuento exacto de circuitos + microcalibración
   en caché del simulador NumPy) y hardware Ona (supuestos de `hardware_cost`).
@@ -251,6 +269,11 @@ JSON de resultados y su configuración.
   reconstruida con entrenamientos reales y Holm.
   `tests/test_qcnn_architectures.py`: estructura, equivalencia con Qibo, cono
   de luz y paridad de entrenamiento de las tres arquitecturas.
+- `tests/test_datasets.py`: núcleo de datos, métricas y baselines; huellas de
+  partición B/C; ausencia de PyTorch en el núcleo y la Workbench.
+  `tests/test_experiment_clis.py`: pruebas de humo de los scripts de
+  experimentación y regeneración idéntica de las tablas del informe.
+- `results/README.md`: índice de resultados (cada subcarpeta tiene su README).
 - `results/initial-hybrid-adam/`: resultados históricos congelados.
 - `results/reproductions/legacy/`: repeticiones de experimentos antiguos.
 - `results/quantum-training/`: cinco perfiles exploratorios M5 y README; no son
@@ -260,10 +283,15 @@ JSON de resultados y su configuración.
 - `docs/quantum-training-plan.md`: plan del entrenamiento no híbrido.
 - `docs/tutor-briefing-2026-11-12.md`: resumen para la tutoría (actualizado el
   20, 24 y 27 de noviembre); su versión PDF está en `docs/reports/`.
+- `docs/tutor-briefing-2026-11-28.md`: cambios desde la tutoría del 24-nov y
+  decisiones tomadas (línea variacional principal, QGD opcional, fase D).
+- `docs/wiki/README.md`: estructura propuesta de la wiki del repositorio
+  (Propuesto; sin páginas escritas).
 - `docs/reports/`: informes LaTeX/PDF (resultados variacionales, resumen para
   la tutoría y guía de fundamentos para preparar la tutoría), con figuras y
   tablas generadas desde los JSON por
-  `experiments/plot_variational_report.py`; no forman parte de la memoria.
+  `experiments/plot_variational_report.py`; la memoria incluye directamente
+  esas tablas y figuras (`\input`/`\includegraphics` desde `memory/`).
 - `docs/bsc/`: plan de ejecución en MareNostrum5-Ona, guía de ejecución piloto
   (`pilot-execution.md`) y datos técnicos para la solicitud RES
   (`cost-estimates.md/json`, generados).
@@ -415,11 +443,13 @@ TFG en cada mensaje.
   (la versión de HEAD incluía Jupyter y paquetes no importados directamente);
   no es una lista mínima curada.
 - **Dependencias alineadas para Python 3.10.13:** `requirements.txt` conserva
-  los pins de `origin/python3.10-variation` y añade PySide6 6.12.0, aprobado para
+  los pins de la rama `python3.10-variation` (integrada en `main` con `b5abe03`; eliminada el 28-nov-2026) y añade PySide6 6.12.0, aprobado para
   la Workbench. El archivo actual tiene 57 líneas UTF-8; elimina el stack
   Jupyter y `torchvision`, e incluye `scikit-learn==1.6.1`. Esta alineación se
   aprobó el 25 de noviembre de 2026.
-- Imports directos de la aplicación: NumPy, Qibo, SciPy, Torch y scikit-learn;
+- Imports directos de la aplicación: NumPy, Qibo, SciPy y scikit-learn; Torch
+  solo en el legado híbrido (la línea variacional, QGD y la Workbench no lo
+  cargan, comprobado por `tests/test_datasets.py`);
   la interfaz añade PySide6 6.12.0 (aprobada por el responsable el 25-nov-2026
   e incluida en `requirements.txt`) y usa Matplotlib y NetworkX.
   Las versiones fijadas son las de la rama objetivo; `torchvision` no se
@@ -495,10 +525,12 @@ TFG en cada mensaje.
   de gradiente y los pesos solo se cuantizan; los runners avisan ahora de las
   configuraciones estáticas y las registran en el JSON. U0 tiene tres fallos y una sola
   ejecución válida. La actualización modular difiere del clipping propuesto y la
-  aceptación del tutor sigue pendiente.
+  aceptación del tutor sigue pendiente, con menor prioridad desde que QGD dejó
+  de ser la línea principal (28-nov).
 - La API pública `load_binary_iris()` fue eliminada de `src/datasets.py` en el
   árbol actual; no se encontraron usos internos. La ruptura se documenta como
   intencionada y no se restaura en esta revisión; debe usarse
   `load_binary_iris_splits()`.
-- La memoria contiene marcadores pendientes y la bibliografía aún no tiene
+- La memoria contiene marcadores pendientes (31 a 28-nov: estado del arte,
+  cierre, conclusiones, resultados futuros) y la bibliografía aún no tiene
   referencias verificadas.

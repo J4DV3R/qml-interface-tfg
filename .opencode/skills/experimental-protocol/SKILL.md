@@ -91,10 +91,10 @@ qml_env\Scripts\python.exe -m experiments.run_hardware_inference `
 ```
 
 La configuración QGD `b=5/lr=0.1` es un no-op; los screens S0/G0/U0 y los
-perfiles M5 la usan. La suite completa vigente es de **197 pruebas OK** (28-nov-2026, árbol sucio basado en `60d870c`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42, 44 y 45 del log; la versión de parche 3.10.13 sigue sin validarse). Desde el 12-nov (§30) el modo de ruido por
+perfiles M5 la usan. La suite completa vigente es de **212 pruebas OK** (28-nov-2026, árbol sucio basado en `c56c192`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42-46 del log; la versión de parche 3.10.13 sigue sin validarse). Desde el 12-nov (§30) el modo de ruido por
 defecto es `density_matrix` exacto con shots independientes; la trayectoria
 compartida por ejecución corresponde solo al modo `legacy_shared_trajectory`.
-`requirements.txt` sigue los pins de `origin/python3.10-variation` +
+`requirements.txt` sigue los pins de la rama `python3.10-variation` (integrada en `main` con `b5abe03`; eliminada el 28-nov-2026) +
 `PySide6==6.12.0` (aprobado el 25-nov); no lo modifiques sin aprobación.
 
 Para la ruta hardware BSC, consulta `docs/bsc/README.md` y

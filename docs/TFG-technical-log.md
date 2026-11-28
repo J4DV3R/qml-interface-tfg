@@ -1552,3 +1552,52 @@ Una auditoría general, sobre el árbol de trabajo con los cambios sin confirmar
 - *Resultado:* 43 páginas, sin errores de LaTeX ni referencias sin resolver, y sin necesidad de otra pasada. `bibtex` termina con código 1 por «I found no \citation commands», lo esperado mientras `bibliography.bib` no tenga referencias verificadas. Por eso LaTeX avisa también de que la bibliografía está vacía. Queda un aviso de fuente: el resumen (`frontmatter/summary.tex`, línea 2) pide versalitas en negrita, que Latin Modern no tiene, y se usa la negrita normal.
 - *Corrección de formato:* la primera compilación dio 8 desbordes del margen derecho (hasta 62,8 pt), todos en marcadores `\pending{}` de los capítulos 5 y 6 y del anexo A, causados por rutas largas en `\texttt` que no se pueden partir. `memory/preamble.tex` compone ahora `\pending{}` en bandera a la izquierda (`\raggedright`). Tras el cambio quedan 0 desbordes y 0 líneas demasiado holgadas. No se elimina ni se sustituye ningún marcador.
 - *Contenido:* el marcador del apartado 5.4 (`chapters/05-platform-design.tex`) añade `WorkspaceController` y la comprobación de las fronteras MVC (sección 44). Sigue siendo un marcador pendiente.
+
+## 46. Decisiones de tutoría, núcleo único de datos, hardware por arquitectura y memoria (28 de noviembre de 2026)
+
+**Estado: implementado y validado (Python 3.14.3 y 3.10.11, Qt `offscreen`). Sin commit.**
+
+**Decisiones comunicadas por el responsable (28-nov-2026):**
+- **Línea principal.** La línea de entrenamiento principal no es QGD, sino la variacional. QGD se conserva como opción de la plataforma.
+- **«No híbrido».** El requisito se refería a QGD y queda resuelto.
+- **BSC.** El alcance se concretará a medida que se manden ejecuciones. El piloto en hardware real se lanzó en la tutoría del 24-nov y sus resultados no están en el repositorio.
+- **Arquitecturas.** Se compararán las tres (fase D, pendiente de pre-registro).
+- **Siguiente algoritmo QML.** Por decidir.
+
+Resumen para la tutoría: `docs/tutor-briefing-2026-11-28.md`.
+
+**Eliminación de la duplicación (punto 5 de la auditoría):**
+- **Duplicados encontrados.** La Workbench reimplementaba la carga, la partición, el PCA, las métricas y las referencias, porque el núcleo importaba PyTorch. Además había cinco implementaciones de las métricas binarias: `variational_training`, `quantum_training`, `compare_qgd_adam`, `run_quantum_training` y `metrics`.
+- **Núcleo único en NumPy.**
+  - `src/datasets.py`: `load_*_arrays`, `stratified_split`, `preprocess_partitions`, `prepare_binary_partitions` y `load_dataset_partitions`.
+  - `src/metrics.py`: `binary_metrics`, `basic_binary_metrics`, `confusion_counts` y `mse`.
+  - `src/classical_baseline.py`: `majority_label` y `fit_logistic_regression`.
+  - Los envoltorios de tensores del legado conservan su API e importan PyTorch solo al llamarse. `classification_metrics` mantiene la accuracy en float32 del cálculo histórico.
+- **Quién lo usa.** Los nodos de la Workbench, el benchmark variacional y los tres módulos de QGD usan ahora el núcleo. La línea variacional, QGD y la Workbench ya no cargan PyTorch.
+- **Sin cambios en los resultados.** Las salidas antiguas (`HEAD`) y nuevas son idénticas bit a bit en 866 comparaciones: cargadores de tensores con varias semillas, fracciones y componentes; `split_dataset` con etiquetas 1D, 2D, tensores y sin estratificar; métricas en 200 casos aleatorios; regresión logística. El código actual también reproduce las 132 huellas SHA-256 de partición guardadas en los 22 pares dataset/semilla de los manifiestos de las fases B y C.
+
+**Ruta de hardware y benchmark para las tres arquitecturas (preparación de la fase D y del BSC):**
+- **Benchmark.** `experiments/run_variational_benchmark.py --architecture {v1,v1-param-pool,qibo}`. Por defecto usa `v1`, con el mismo evaluador e inicialización que en A–C. Las demás usan `AnsatzEvaluator`. La arquitectura se registra en `condition.architecture`, y el backend `qibo` se rechaza para `v1-param-pool` y `qibo`. `experiments/make_variational_jobs.py --architecture` la pasa a cada trabajo.
+- **Transpilación.** `src/transpilation.py` descompone `RXX`, `RYY` y `RZZ` en `{RX,RY,RZ,CZ}`, comprobado frente a Qibo salvo una fase global.
+- **Inferencia en hardware.** `experiments/run_hardware_inference.py` lee la arquitectura del checkpoint (por defecto `v1`), construye el circuito, mide el qubit de lectura (3 en `qibo`) y rechaza mezclar arquitecturas en una invocación.
+- **Costes.** `src/hardware_cost.default_scenarios(weight_degrees=...)` y `experiments/estimate_hardware_cost.py --architecture` generan `docs/bsc/cost-estimates-v1-param-pool.md/json` y `docs/bsc/cost-estimates-qibo.md/json`. Las cifras de `v1` no cambian: el JSON regenerado coincide con el versionado, salvo el nuevo campo `architecture`.
+
+**Pruebas y resultados:**
+- **Pruebas nuevas.**
+  - `tests/test_datasets.py` (4): huellas B/C, preprocesado ajustado en train, métricas y referencias, y ausencia de PyTorch en el núcleo y la Workbench.
+  - `tests/test_experiment_clis.py` (7): pruebas de humo de `make_variational_jobs`, `estimate_hardware_cost`, `diagnose_light_cone`, `run_final_qcnn`, `diagnose_convergence` y `compare_execution`. Las tablas de `docs/reports/tables/` se regeneran idénticas desde los JSON.
+  - `ArchitectureHardwarePathTests` (4) en `tests/test_hardware_preparation.py`: descomposiciones, distribución medida tras el routing en las tres arquitecturas, escenarios de coste y benchmark `qibo` → inferencia con el simulador del dispositivo.
+- **Índices de resultados.** `results/README.md` y README de índice en `results/variational/`, `diagnostics/`, `hardware/` y `reproductions/`.
+- **Validación.** La suite completa da **212 pruebas OK** en Python 3.14.3 y en Python 3.10.11; `compileall` y `git diff --check` OK. El diagnóstico del cono de luz con 40 muestras reproduce exactamente `results/diagnostics/light-cone/analysis.json`, salvo la procedencia.
+
+**Wiki y memoria:**
+- **Wiki.** `docs/wiki/README.md` propone la estructura de la wiki: 7 bloques y 27 páginas, además de la portada, con el contenido y las fuentes de cada una. Es una propuesta; no hay páginas escritas.
+- **Memoria redactada con información verificable del repositorio.**
+  - Capítulo 1: motivación, problema, objetivos, alcance, metodología y estructura.
+  - Capítulos 3–7.
+  - Capítulo 8, reconstruido con este log y el historial de Git.
+  - Anexos A–D y glosario.
+  - Las tablas y figuras de resultados se incluyen directamente desde `docs/reports/`, que se generan de los JSON.
+- **Lo que sigue pendiente en la memoria.** Siguen como `\pending{}` el estado del arte y el contexto (necesitan bibliografía verificada), el cierre y las conclusiones, los resultados de la fase D y del hardware real, la evaluación de usabilidad y las capturas. Los marcadores pasan de 91 a 31.
+- **Formato.** `preamble.tex` añade `\emergencystretch` para las rutas largas.
+- **Compilación.** 76 páginas, sin errores, sin desbordes y sin referencias sin resolver. `bibtex` sigue avisando de que no hay citas.

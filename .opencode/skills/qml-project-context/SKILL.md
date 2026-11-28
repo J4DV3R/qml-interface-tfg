@@ -39,7 +39,11 @@ incorporar otros modelos QML sin rehacer las capas comunes.
 La fuente de verdad viva del estado y el mapa completo de archivos es `AGENTS.md`
 junto con `docs/TFG-technical-log.md` (secciones 30-42). Resumen operativo:
 
-- **Suite completa:** **197 pruebas OK** (28-nov-2026, árbol sucio basado en `60d870c`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42, 44 y 45 del log; la versión de parche 3.10.13 sigue sin validarse); `compileall` OK en ambos entornos.
+- **Suite completa:** **212 pruebas OK** (28-nov-2026, árbol sucio basado en `c56c192`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42-46 del log; la versión de parche 3.10.13 sigue sin validarse); `compileall` OK en ambos entornos.
+- **Decisiones del 28-nov-2026** (`docs/tutor-briefing-2026-11-28.md`): línea
+  principal variacional; QGD como opción de la plataforma; «no híbrido» resuelto;
+  se compararán las tres arquitecturas (fase D, por pre-registrar); el siguiente
+  algoritmo está por decidir.
 - **Línea variacional (evaluada en simulación):** `src/fast_qcnn.py` (simulador
   NumPy vectorizado ~76× más rápido, error < 1e-10 frente a Qibo) y
   `src/variational_training.py` (GD, Adam, SPSA y secuencial tipo Rotosolve/NFT;
@@ -154,7 +158,7 @@ equivalentes.
 ## Entorno y dependencias comprobados
 
 - `requirements.txt` (57 líneas, UTF-8, aprobado el 25-nov-2026) conserva los
-  pins de `origin/python3.10-variation` (objetivo CPython 3.10.13,
+  pins de la rama `python3.10-variation` (integrada en `main` con `b5abe03`; eliminada el 28-nov-2026) (objetivo CPython 3.10.13,
   `scikit-learn==1.6.1`) y añade `PySide6==6.12.0` para Workbench.
 - Entorno local verificado: `qml_env\Scripts\python.exe` (Python 3.14.3,
   Qibo 0.1.11, NumPy 2.5.3, SciPy 1.18.1, Torch 2.14.0, scikit-learn 1.9.1,

@@ -37,8 +37,12 @@ especialista adecuado.
   estado actualizado. No infieras el estado a partir de versiones antiguas del
   plan (`docs/quantum-training-plan.md`) ni del paquete histórico externo
   `qml-interface-tfg-claude-handoff/` (congelado al 12-nov, `bc877bd`).
-- A 28 de noviembre de 2026 (secciones 30-42 de `docs/TFG-technical-log.md`):
-  - La suite completa pasa con **197 pruebas OK** (28-nov-2026, árbol sucio basado en `60d870c`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42, 44 y 45 del log; la versión de parche 3.10.13 sigue sin validarse).
+- A 28 de noviembre de 2026 (secciones 30-46 de `docs/TFG-technical-log.md`):
+  - **Decisiones del 28-nov-2026** (`docs/tutor-briefing-2026-11-28.md`): línea
+    principal variacional; QGD como opción de la plataforma; «no híbrido» resuelto;
+    se compararán las tres arquitecturas (fase D, por pre-registrar); el siguiente
+    algoritmo está por decidir.
+  - La suite completa pasa con **212 pruebas OK** (28-nov-2026, árbol sucio basado en `c56c192`, Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; secciones 42-46 del log; la versión de parche 3.10.13 sigue sin validarse).
   - **Línea variacional** (`src/fast_qcnn.py`, `src/variational_training.py`):
     evaluada en simulación (fases A, B y C en `results/variational/`).
   - **Cono de luz y arquitecturas alternativas** (`src/qcnn_architectures.py`):
@@ -59,7 +63,7 @@ especialista adecuado.
   - **Ruido corregido:** desde el 12-nov el modo por defecto es matriz de
     densidad local exacta (`density_matrix`) con shots independientes.
 - **Dependencias:** `requirements.txt` conserva los pins de
-  `origin/python3.10-variation` (objetivo CPython 3.10.13) y añade
+  la rama `python3.10-variation` (integrada en `main` con `b5abe03`; eliminada el 28-nov-2026) (objetivo CPython 3.10.13) y añade
   `PySide6==6.12.0` (aprobado el 25-nov). No lo modifiques sin aprobación.
 - Para esta instalación usa `qml_env\Scripts\python.exe` (o
   `.venv-py310\Scripts\python.exe`, Python 3.10.11 con los pins); el Python global no

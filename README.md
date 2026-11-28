@@ -13,7 +13,7 @@ otros algoritmos QML en incrementos posteriores.
 ## Entorno objetivo
 
 La configuración prioritaria de dependencias sigue la rama
-`python3.10-variation`, cuyo entorno objetivo es CPython 3.10.13. Se conservan
+`python3.10-variation` (integrada en `main` con `b5abe03` y eliminada el 28-nov-2026), cuyo entorno objetivo es CPython 3.10.13. Se conservan
 sus versiones fijadas y se añade PySide6 6.12.0 para la interfaz Workbench.
 En Windows, se puede crear un entorno separado e instalar esos requisitos así.
 El `.venv-py310` de este checkout usa CPython 3.10.11, tiene todos los pins
@@ -46,6 +46,11 @@ La segunda orden ejecuta el flujo sin interfaz. Para abrirla con doble clic se p
 `.venv-build` (consulta [docs/workbench/README.md](docs/workbench/README.md#ejecutable-de-windows)).
 
 ## Descenso de gradiente cuántico discreto: M1-M5 integrado
+
+**Decisión del 28 de noviembre de 2026:** QGD no es la línea de entrenamiento
+principal; se conserva como opción de la plataforma. La línea principal es la
+variacional (circuito + optimizador clásico; ver más abajo y
+`docs/tutor-briefing-2026-11-28.md`).
 
 El diseño previsto del descenso de gradiente cuántico discreto (QGD) está
 descrito en [docs/quantum-training-plan.md](docs/quantum-training-plan.md). El
@@ -93,7 +98,8 @@ constituyen una evaluación de convergencia o rendimiento del método.
   180 pruebas (sección 41). El 28 de noviembre, con la estimación de tiempos,
   la cancelación dentro de la simulación y el rediseño de la Workbench, la
   suite completa pasó con 190 pruebas (sección 42); tras la corrección MVC de
-  la Workbench (sección 44) y la limpieza de la sección 45 pasa con **197 pruebas OK** (Qt `offscreen`) en
+  la Workbench (sección 44), la limpieza (sección 45) y el núcleo NumPy único con
+  la ruta de hardware por arquitectura (sección 46) pasa con **212 pruebas OK** (Qt `offscreen`) en
   Python 3.14.3 y en Python 3.10.11 (3.10.13 sin validar).
 - **Flujo y frontera clásica-cuántica:** sin executor, el primer gradiente se
   obtiene mediante parameter-shift exacto y sin ruido; los gradientes siguientes
