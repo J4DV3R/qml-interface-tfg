@@ -1601,3 +1601,5 @@ Resumen para la tutoría: `docs/tutor-briefing-2026-11-28.md`.
 - **Lo que sigue pendiente en la memoria.** Siguen como `\pending{}` el estado del arte y el contexto (necesitan bibliografía verificada), el cierre y las conclusiones, los resultados de la fase D y del hardware real, la evaluación de usabilidad y las capturas. Los marcadores pasan de 91 a 31.
 - **Formato.** `preamble.tex` añade `\emergencystretch` para las rutas largas.
 - **Compilación.** 76 páginas, sin errores, sin desbordes y sin referencias sin resolver. `bibtex` sigue avisando de que no hay citas.
+
+**Actualización (28-nov, wiki de producto):** a petición del responsable, la wiki deja de ser un mapa del TFG y pasa a documentar el producto final: explicación conceptual y práctica con un mínimo de teoría, genérica respecto a los modelos (bloque «Modelos» con un catálogo, una página por modelo y una plantilla común) y sin historial (fases, tutorías y decisiones quedan en este log). El esqueleto de `docs/wiki/` tiene `Home.md`, `_Sidebar.md` y 37 páginas en 8 bloques; las fuentes internas de cada página van en un comentario HTML. Sustituye a la estructura anterior de 27 páginas.

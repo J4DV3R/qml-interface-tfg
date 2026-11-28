@@ -285,8 +285,10 @@ JSON de resultados y su configuración.
   20, 24 y 27 de noviembre); su versión PDF está en `docs/reports/`.
 - `docs/tutor-briefing-2026-11-28.md`: cambios desde la tutoría del 24-nov y
   decisiones tomadas (línea variacional principal, QGD opcional, fase D).
-- `docs/wiki/README.md`: estructura propuesta de la wiki del repositorio
-  (Propuesto; sin páginas escritas).
+- `docs/wiki/`: wiki de producto (formato GitHub Wiki: `Home.md`, `_Sidebar.md`
+  y 37 páginas en 8 bloques; explicación conceptual y práctica, genérica respecto
+  a los modelos, no historial). Esqueleto sin contenido; criterios en
+  `docs/wiki/README.md`.
 - `docs/reports/`: informes LaTeX/PDF (resultados variacionales, resumen para
   la tutoría y guía de fundamentos para preparar la tutoría), con figuras y
   tablas generadas desde los JSON por
