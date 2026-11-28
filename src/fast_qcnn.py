@@ -34,6 +34,10 @@ import numpy as np
 SHIFT = np.pi / 2.0
 
 
+class SimulationCancelled(Exception):
+    """Raised when a vectorized simulation is interrupted mid-batch."""
+
+
 @dataclass(frozen=True)
 class FastQCNNConfig:
     n_qubits: int
@@ -220,12 +224,14 @@ class FastQCNN:
         return (1.0 - 2.0 * self.config.readout_error) * result
 
     # --------------------------------------------------------------- simulation
-    def expectations_from_angles(self, angles, features) -> np.ndarray:
+    def expectations_from_angles(self, angles, features, *, should_cancel=None) -> np.ndarray:
         """Exact (noisy if configured) Z expectations, shape ``(rows, n_outputs)``.
 
         ``angles`` has shape ``(rows, n_layers, max_pairs, 4)``: the angle of
         each convolution gate occurrence. ``features`` has shape ``(rows, n)``.
         """
+        if should_cancel is not None and should_cancel():
+            raise SimulationCancelled()
         angles = np.asarray(angles, dtype=float)
         features = np.asarray(features, dtype=float)
         rows = features.shape[0]
@@ -238,6 +244,8 @@ class FastQCNN:
 
         for layer_index, (pairs, pooling) in enumerate(self.layers):
             for pair_index, (left, right) in enumerate(pairs):
+                if should_cancel is not None and should_cancel():
+                    raise SimulationCancelled()
                 theta = angles[:, layer_index, pair_index]
                 state = self._noise(self._apply_1q(state, self._ry(theta[:, 0]), left, density), (left,), density)
                 state = self._noise(self._apply_1q(state, self._rz(theta[:, 1]), left, density), (left,), density)
@@ -259,13 +267,13 @@ class FastQCNN:
             raise ValueError(f"weights must have shape ({len(self.layers)}, 4).")
         return np.repeat(weights[:, :, None, :], self.max_pairs, axis=2)
 
-    def expectations(self, weights, features) -> np.ndarray:
+    def expectations(self, weights, features, *, should_cancel=None) -> np.ndarray:
         """Expectations of one weight matrix for every sample (rows = samples)."""
         features = np.asarray(features, dtype=float)
         angles = np.broadcast_to(
             self.angles_from_weights(weights), (len(features), len(self.layers), self.max_pairs, 4)
         )
-        return self.expectations_from_angles(angles, features)
+        return self.expectations_from_angles(angles, features, should_cancel=should_cancel)
 
     def shift_rows(self, weights, features):
         """Angles/features for every parameter-shift circuit of every sample.
@@ -307,6 +315,7 @@ def sample_expectations(expectations, shots, rng) -> np.ndarray:
 __all__ = [
     "FastQCNN",
     "FastQCNNConfig",
+    "SimulationCancelled",
     "qcnn_layout",
     "sample_expectations",
     "weight_occurrences",

@@ -32,8 +32,22 @@ def weight_occurrences_4q() -> list[int]:
     return [3, 1]
 
 
-def circuits_per_sample_step(optimizer: str, occurrences: list[int] | None = None) -> int:
+def circuits_per_sample_step(
+    optimizer: str,
+    occurrences: list[int] | None = None,
+    *,
+    weight_degrees=None,
+) -> int:
     """Optimization circuits per training sample and step."""
+    if weight_degrees is not None:
+        degrees = [int(d) for row in weight_degrees for d in row]
+        if optimizer in ("gd", "adam"):
+            return 1 + 2 * sum(degrees)
+        if optimizer == "spsa":
+            return 2
+        if optimizer == "sequential":
+            return sum(2 * d + 1 for d in degrees if d > 0)
+        raise ValueError(f"unknown optimizer {optimizer!r}; expected one of {OPTIMIZERS}.")
     occurrences = occurrences or weight_occurrences_4q()
     weights_per_layer = 4
     if optimizer in ("gd", "adam"):
@@ -145,6 +159,7 @@ def training_cost(
     runs: int = 1,
     minibatch: int | None = None,
     train_evaluation_every: int | None = None,
+    weight_degrees=None,
 ) -> CostEstimate:
     """Train ``runs`` models for ``steps`` steps (validation at every step and step 0).
 
@@ -153,7 +168,10 @@ def training_cost(
     ``None`` excludes that diagnostic, as a hardware run would to save circuits.
     """
     samples = minibatch if minibatch is not None else n_train
-    per_run = steps * samples * circuits_per_sample_step(optimizer) + (steps + 1) * n_validation
+    per_run = (
+        steps * samples * circuits_per_sample_step(optimizer, weight_degrees=weight_degrees)
+        + (steps + 1) * n_validation
+    )
     if train_evaluation_every is not None:
         evaluations = 1 + steps // train_evaluation_every  # step 0 plus every k-th step
         per_run += evaluations * n_train

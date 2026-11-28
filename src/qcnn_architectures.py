@@ -45,9 +45,9 @@ import math
 import numpy as np
 
 if __package__:
-    from .fast_qcnn import SHIFT, FastQCNN, FastQCNNConfig, qcnn_layout
+    from .fast_qcnn import SHIFT, FastQCNN, FastQCNNConfig, SimulationCancelled, qcnn_layout
 else:  # pragma: no cover - direct execution from src/
-    from fast_qcnn import SHIFT, FastQCNN, FastQCNNConfig, qcnn_layout
+    from fast_qcnn import SHIFT, FastQCNN, FastQCNNConfig, SimulationCancelled, qcnn_layout
 
 
 ARCHITECTURES = ("v1", "v1-param-pool", "qibo")
@@ -278,7 +278,9 @@ class AnsatzQCNN(FastQCNN):
         coeffs = np.array([g.coeff for g in gates])
         return weights[:, layers, params] * coeffs
 
-    def expectations_from_angles(self, angles, features) -> np.ndarray:
+    def expectations_from_angles(self, angles, features, *, should_cancel=None) -> np.ndarray:
+        if should_cancel is not None and should_cancel():
+            raise SimulationCancelled()
         angles = np.asarray(angles, dtype=float)
         features = np.asarray(features, dtype=float)
         rows = features.shape[0]
@@ -290,6 +292,8 @@ class AnsatzQCNN(FastQCNN):
         state = self._encode(features, density)
         column = 0
         for gate in self.ansatz.gates:
+            if should_cancel is not None and should_cancel():
+                raise SimulationCancelled()
             if gate.kind == "cnot":
                 state = self._apply_cnot(state, gate.qubits[0], gate.qubits[1], density)
             else:
@@ -302,10 +306,10 @@ class AnsatzQCNN(FastQCNN):
             state = self._noise(state, gate.qubits, density)
         return self._measure_z(state, (self.ansatz.readout_qubit,), density)
 
-    def expectations(self, weights, features) -> np.ndarray:
+    def expectations(self, weights, features, *, should_cancel=None) -> np.ndarray:
         features = np.asarray(features, dtype=float)
         angles = np.broadcast_to(self.angles_from_weights(weights), (len(features), len(self._occurrences)))
-        return self.expectations_from_angles(angles, features)
+        return self.expectations_from_angles(angles, features, should_cancel=should_cancel)
 
     def shift_rows(self, weights, features):
         """Rows of every ``±pi/2`` parameter-shift circuit of every sample.

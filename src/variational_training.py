@@ -33,6 +33,7 @@ parameter-shift gradient.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import inspect
 import math
 import time
 from typing import Any, Protocol
@@ -41,12 +42,12 @@ import numpy as np
 
 if __package__:
     from .execution import ExecutionConfig
-    from .fast_qcnn import FastQCNN, FastQCNNConfig, sample_expectations, weight_occurrences
+    from .fast_qcnn import FastQCNN, FastQCNNConfig, SimulationCancelled, sample_expectations, weight_occurrences
     from .qcnn_architectures import AnsatzQCNN, build_ansatz
     from .qcnn_engine import QCNNConfig, parameter_shift_gradient, predict
 else:  # pragma: no cover - direct execution from src/
     from execution import ExecutionConfig
-    from fast_qcnn import FastQCNN, FastQCNNConfig, sample_expectations, weight_occurrences
+    from fast_qcnn import FastQCNN, FastQCNNConfig, SimulationCancelled, sample_expectations, weight_occurrences
     from qcnn_architectures import AnsatzQCNN, build_ansatz
     from qcnn_engine import QCNNConfig, parameter_shift_gradient, predict
 
@@ -70,6 +71,40 @@ class Evaluator(Protocol):
     def gradient(self, weights, features, targets, *, shots, rng) -> tuple[np.ndarray, int]: ...
 
 
+_CHUNK_SIZE = 2048
+
+
+def _chunked_expectations(model, angles, features, *, should_cancel=None, chunk_size: int = _CHUNK_SIZE) -> np.ndarray:
+    """Evaluate large angle batches in chunks so cancellation & density-matrix RAM stay bounded."""
+    n_rows = len(angles)
+    if n_rows <= chunk_size:
+        return model.expectations_from_angles(angles, features, should_cancel=should_cancel)[:, 0]
+    if should_cancel is None and not model.config.noisy:
+        return model.expectations_from_angles(angles, features)[:, 0]
+    parts = []
+    for start in range(0, n_rows, chunk_size):
+        if should_cancel is not None and should_cancel():
+            raise SimulationCancelled()
+        stop = start + chunk_size
+        parts.append(
+            model.expectations_from_angles(
+                angles[start:stop], features[start:stop], should_cancel=should_cancel
+            )[:, 0]
+        )
+    return np.concatenate(parts, axis=0)
+
+
+def _call_eval(fn, *args, should_cancel=None, **kwargs):
+    if should_cancel is not None:
+        try:
+            params = inspect.signature(fn).parameters
+            if "should_cancel" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+                kwargs["should_cancel"] = should_cancel
+        except (TypeError, ValueError):
+            pass
+    return fn(*args, **kwargs)
+
+
 class FastEvaluator:
     """Vectorized NumPy evaluator (exact, noisy density matrix, or shots)."""
 
@@ -85,28 +120,28 @@ class FastEvaluator:
         self.weight_shape = (len(self.occurrences), 4)
         self.weight_degrees = np.repeat(np.asarray(self.occurrences)[:, None], 4, axis=1)
 
-    def predict(self, weights, features, *, shots, rng):
-        exact = self.model.expectations(weights, features)[:, 0]
+    def predict(self, weights, features, *, shots, rng, should_cancel=None):
+        exact = self.model.expectations(weights, features, should_cancel=should_cancel)[:, 0]
         return sample_expectations(exact, shots, rng)
 
-    def predict_variants(self, weight_variants, features, *, shots, rng):
+    def predict_variants(self, weight_variants, features, *, shots, rng, should_cancel=None):
         variants = np.asarray(weight_variants, dtype=float)
         features = np.asarray(features, dtype=float)
         n_variants, n_samples = len(variants), len(features)
         angles = np.repeat(self.model.angles_from_weights(variants), n_samples, axis=0)
         feats = np.tile(features, (n_variants, 1))
-        exact = self.model.expectations_from_angles(angles, feats)[:, 0]
+        exact = _chunked_expectations(self.model, angles, feats, should_cancel=should_cancel)
         return sample_expectations(exact, shots, rng).reshape(n_variants, n_samples)
 
-    def gradient(self, weights, features, targets, *, shots, rng):
+    def gradient(self, weights, features, targets, *, shots, rng, should_cancel=None):
         features = np.asarray(features, dtype=float)
         targets = np.asarray(targets, dtype=float).reshape(-1)
         weights = np.asarray(weights, dtype=float)
-        prediction = self.predict(weights, features, shots=shots, rng=rng)
+        prediction = self.predict(weights, features, shots=shots, rng=rng, should_cancel=should_cancel)
         upstream = 2.0 * (prediction - targets) / len(targets)
         angles, feats, index, n_shift = self.model.shift_rows(weights, features)
         shifted = sample_expectations(
-            self.model.expectations_from_angles(angles, feats)[:, 0], shots, rng
+            _chunked_expectations(self.model, angles, feats, should_cancel=should_cancel), shots, rng
         ).reshape(len(features), n_shift)
         gradient = np.zeros_like(weights)
         for column, (layer, _pair, weight, sign) in enumerate(index):
@@ -136,28 +171,28 @@ class AnsatzEvaluator:
         self.weight_degrees = self.ansatz.weight_degrees
         self.occurrences = [int(v) for v in self.weight_degrees.max(axis=1)]
 
-    def predict(self, weights, features, *, shots, rng):
-        exact = self.model.expectations(weights, features)[:, 0]
+    def predict(self, weights, features, *, shots, rng, should_cancel=None):
+        exact = self.model.expectations(weights, features, should_cancel=should_cancel)[:, 0]
         return sample_expectations(exact, shots, rng)
 
-    def predict_variants(self, weight_variants, features, *, shots, rng):
+    def predict_variants(self, weight_variants, features, *, shots, rng, should_cancel=None):
         variants = np.asarray(weight_variants, dtype=float)
         features = np.asarray(features, dtype=float)
         n_variants, n_samples = len(variants), len(features)
         angles = np.repeat(self.model.angles_from_weights(variants), n_samples, axis=0)
         feats = np.tile(features, (n_variants, 1))
-        exact = self.model.expectations_from_angles(angles, feats)[:, 0]
+        exact = _chunked_expectations(self.model, angles, feats, should_cancel=should_cancel)
         return sample_expectations(exact, shots, rng).reshape(n_variants, n_samples)
 
-    def gradient(self, weights, features, targets, *, shots, rng):
+    def gradient(self, weights, features, targets, *, shots, rng, should_cancel=None):
         features = np.asarray(features, dtype=float)
         targets = np.asarray(targets, dtype=float).reshape(-1)
         weights = np.asarray(weights, dtype=float)
-        prediction = self.predict(weights, features, shots=shots, rng=rng)
+        prediction = self.predict(weights, features, shots=shots, rng=rng, should_cancel=should_cancel)
         upstream = 2.0 * (prediction - targets) / len(targets)
         angles, feats, index, n_shift = self.model.shift_rows(weights, features)
         shifted = sample_expectations(
-            self.model.expectations_from_angles(angles, feats)[:, 0], shots, rng
+            _chunked_expectations(self.model, angles, feats, should_cancel=should_cancel), shots, rng
         ).reshape(len(features), n_shift)
         gradient = np.zeros_like(weights)
         for column, (layer, param, coeff, sign) in enumerate(index):
@@ -194,15 +229,22 @@ class QiboEvaluator:
             executor=self.executor,
         )
 
-    def predict(self, weights, features, *, shots, rng):
+    def predict(self, weights, features, *, shots, rng, should_cancel=None):
+        if should_cancel is not None and should_cancel():
+            raise SimulationCancelled()
         return predict(weights, features, self._config(shots, rng))[:, 0]
 
-    def predict_variants(self, weight_variants, features, *, shots, rng):
-        return np.stack(
-            [self.predict(w, features, shots=shots, rng=rng) for w in weight_variants]
-        )
+    def predict_variants(self, weight_variants, features, *, shots, rng, should_cancel=None):
+        results = []
+        for w in weight_variants:
+            if should_cancel is not None and should_cancel():
+                raise SimulationCancelled()
+            results.append(self.predict(w, features, shots=shots, rng=rng, should_cancel=should_cancel))
+        return np.stack(results)
 
-    def gradient(self, weights, features, targets, *, shots, rng):
+    def gradient(self, weights, features, targets, *, shots, rng, should_cancel=None):
+        if should_cancel is not None and should_cancel():
+            raise SimulationCancelled()
         gradient = parameter_shift_gradient(weights, features, targets, self._config(shots, rng))
         circuits = len(features) * (1 + 2 * 4 * sum(self.occurrences))
         return gradient, circuits
@@ -327,7 +369,7 @@ def _wrap(angle: float) -> float:
     return float((angle + np.pi) % (2.0 * np.pi) - np.pi)
 
 
-def _sequential_sweep(weights, train_x, train_y, evaluator, config, rng):
+def _sequential_sweep(weights, train_x, train_y, evaluator, config, rng, *, should_cancel=None):
     """One Rotosolve/NFT-style sweep over every shared weight."""
     weights = weights.copy()
     circuits = 0
@@ -338,6 +380,8 @@ def _sequential_sweep(weights, train_x, train_y, evaluator, config, rng):
         degrees = np.repeat(np.asarray(evaluator.occurrences)[:, None], weights.shape[1], axis=1)
     for layer in range(weights.shape[0]):
         for index in range(weights.shape[1]):
+            if should_cancel is not None and should_cancel():
+                raise SimulationCancelled()
             degree = int(degrees[layer][index])
             if degree == 0:  # the weight enters no gate
                 continue
@@ -349,7 +393,14 @@ def _sequential_sweep(weights, train_x, train_y, evaluator, config, rng):
             theta0 = weights[layer, index]
             variants = np.repeat(weights[None], points, axis=0)
             variants[:, layer, index] = theta0 + offsets
-            values = evaluator.predict_variants(variants, train_x, shots=config.shots, rng=rng)  # (M, N)
+            values = _call_eval(
+                evaluator.predict_variants,
+                variants,
+                train_x,
+                shots=config.shots,
+                rng=rng,
+                should_cancel=should_cancel,
+            )  # (M, N)
             circuits += points * len(train_x)
             coefficients = basis_at_points @ values  # (K, N)
             reconstructed = np.real(basis_on_grid @ coefficients)  # (G, N)
@@ -368,13 +419,14 @@ def train_variational_qcnn(
     config: VariationalTrainingConfig,
     rng: np.random.Generator,
     callback=None,
+    should_cancel=None,
 ) -> VariationalTrainingResult:
     """Train with the configured optimizer; select the checkpoint on validation only.
 
     ``callback(record)`` (optional) is called after every evaluated step with the
     history record; returning ``False`` stops training with ``stop_reason
-    "cancelled"``. It never changes the random stream, so results are identical
-    with or without it.
+    "cancelled"``. ``should_cancel()`` (optional) enables mid-step interruption.
+    Neither changes the random stream, so results are identical when not cancelled.
     """
     if not isinstance(config, VariationalTrainingConfig):
         raise TypeError("config must be a VariationalTrainingConfig instance.")
@@ -402,15 +454,25 @@ def train_variational_qcnn(
         config.spsa_stability if config.spsa_stability is not None else 0.1 * config.max_steps
     )
 
+    def check_cancel():
+        if should_cancel is not None and should_cancel():
+            raise SimulationCancelled()
+
     def evaluate(step, current, extra):
         nonlocal evaluation_circuits
         record = {"step": step, **extra}
         if step == 0 or step % config.evaluate_train_every == 0:
-            train_pred = evaluator.predict(current, train_x, shots=shots, rng=rng)
+            check_cancel()
+            train_pred = _call_eval(
+                evaluator.predict, current, train_x, shots=shots, rng=rng, should_cancel=should_cancel
+            )
             evaluation_circuits += len(train_x)
             record["train_loss"] = mse(train_pred, train_y)
             record["train_metrics"] = binary_metrics(train_pred, train_y)
-        val_pred = evaluator.predict(current, val_x, shots=shots, rng=rng)
+        check_cancel()
+        val_pred = _call_eval(
+            evaluator.predict, current, val_x, shots=shots, rng=rng, should_cancel=should_cancel
+        )
         evaluation_circuits += len(val_x)
         record["validation_loss"] = mse(val_pred, val_y)
         record["validation_metrics"] = binary_metrics(val_pred, val_y)
@@ -419,43 +481,91 @@ def train_variational_qcnn(
         record["weights"] = current.reshape(-1).tolist()
         return record
 
-    history = [evaluate(0, weights, {})]
-    best_weights, best_loss, best_step = weights.copy(), history[0]["validation_loss"], 0
+    history: list[dict[str, Any]] = []
+    best_weights = weights.copy()
+    best_loss = float("nan")
+    best_step = 0
     stale = 0
     stop_reason = "max_steps"
-    cancelled = callback is not None and callback(history[0]) is False
+    cancelled = False
+    try:
+        first = evaluate(0, weights, {})
+        history.append(first)
+        best_loss = first["validation_loss"]
+        if callback is not None and callback(first) is False:
+            cancelled = True
+    except SimulationCancelled:
+        cancelled = True
 
     for step in range(1, 0 if cancelled else config.max_steps + 1):
-        extra: dict[str, Any] = {}
-        if config.optimizer in ("gd", "adam"):
-            gradient, circuits = evaluator.gradient(weights, train_x, train_y, shots=shots, rng=rng)
-            optimization_circuits += circuits
-            extra["gradient_norm"] = float(np.linalg.norm(gradient))
-            if config.optimizer == "gd":
-                weights = weights - config.learning_rate * gradient
+        try:
+            check_cancel()
+            extra: dict[str, Any] = {}
+            if config.optimizer in ("gd", "adam"):
+                gradient, circuits = _call_eval(
+                    evaluator.gradient,
+                    weights,
+                    train_x,
+                    train_y,
+                    shots=shots,
+                    rng=rng,
+                    should_cancel=should_cancel,
+                )
+                optimization_circuits += circuits
+                extra["gradient_norm"] = float(np.linalg.norm(gradient))
+                if config.optimizer == "gd":
+                    weights = weights - config.learning_rate * gradient
+                else:
+                    adam_m = config.adam_beta1 * adam_m + (1 - config.adam_beta1) * gradient
+                    adam_v = config.adam_beta2 * adam_v + (1 - config.adam_beta2) * gradient**2
+                    m_hat = adam_m / (1 - config.adam_beta1**step)
+                    v_hat = adam_v / (1 - config.adam_beta2**step)
+                    weights = weights - config.learning_rate * m_hat / (np.sqrt(v_hat) + config.adam_epsilon)
+            elif config.optimizer == "spsa":
+                a_k = config.spsa_a / (stability + step) ** config.spsa_alpha
+                c_k = config.spsa_c / step**config.spsa_gamma
+                delta = rng.choice((-1.0, 1.0), size=weights.shape)
+                plus = mse(
+                    _call_eval(
+                        evaluator.predict,
+                        weights + c_k * delta,
+                        train_x,
+                        shots=shots,
+                        rng=rng,
+                        should_cancel=should_cancel,
+                    ),
+                    train_y,
+                )
+                check_cancel()
+                minus = mse(
+                    _call_eval(
+                        evaluator.predict,
+                        weights - c_k * delta,
+                        train_x,
+                        shots=shots,
+                        rng=rng,
+                        should_cancel=should_cancel,
+                    ),
+                    train_y,
+                )
+                optimization_circuits += 2 * len(train_x)
+                estimate = (plus - minus) / (2.0 * c_k) * delta
+                extra["gradient_norm"] = float(np.linalg.norm(estimate))
+                weights = weights - a_k * estimate
             else:
-                adam_m = config.adam_beta1 * adam_m + (1 - config.adam_beta1) * gradient
-                adam_v = config.adam_beta2 * adam_v + (1 - config.adam_beta2) * gradient**2
-                m_hat = adam_m / (1 - config.adam_beta1**step)
-                v_hat = adam_v / (1 - config.adam_beta2**step)
-                weights = weights - config.learning_rate * m_hat / (np.sqrt(v_hat) + config.adam_epsilon)
-        elif config.optimizer == "spsa":
-            a_k = config.spsa_a / (stability + step) ** config.spsa_alpha
-            c_k = config.spsa_c / step**config.spsa_gamma
-            delta = rng.choice((-1.0, 1.0), size=weights.shape)
-            plus = mse(evaluator.predict(weights + c_k * delta, train_x, shots=shots, rng=rng), train_y)
-            minus = mse(evaluator.predict(weights - c_k * delta, train_x, shots=shots, rng=rng), train_y)
-            optimization_circuits += 2 * len(train_x)
-            estimate = (plus - minus) / (2.0 * c_k) * delta
-            extra["gradient_norm"] = float(np.linalg.norm(estimate))
-            weights = weights - a_k * estimate
-        else:
-            weights, circuits = _sequential_sweep(weights, train_x, train_y, evaluator, config, rng)
-            optimization_circuits += circuits
+                weights, circuits = _sequential_sweep(
+                    weights, train_x, train_y, evaluator, config, rng, should_cancel=should_cancel
+                )
+                optimization_circuits += circuits
 
-        if not np.isfinite(weights).all():
-            raise RuntimeError("training produced non-finite weights.")
-        record = evaluate(step, weights, extra)
+            if not np.isfinite(weights).all():
+                raise RuntimeError("training produced non-finite weights.")
+            check_cancel()
+            record = evaluate(step, weights, extra)
+        except SimulationCancelled:
+            cancelled = True
+            break
+
         history.append(record)
         if record["validation_loss"] < best_loss:
             best_weights, best_loss, best_step, stale = weights.copy(), record["validation_loss"], step, 0
@@ -482,7 +592,7 @@ def train_variational_qcnn(
         final_weights=weights.copy(),
         best_step=best_step,
         best_validation_loss=float(best_loss),
-        steps_completed=len(history) - 1,
+        steps_completed=max(0, len(history) - 1),
         stop_reason=stop_reason,
         history=history,
         optimization_circuits=optimization_circuits,
