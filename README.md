@@ -15,7 +15,10 @@ otros algoritmos QML en incrementos posteriores.
 La configuración prioritaria de dependencias sigue la rama
 `python3.10-variation`, cuyo entorno objetivo es CPython 3.10.13. Se conservan
 sus versiones fijadas y se añade PySide6 6.12.0 para la interfaz Workbench.
-En Windows, se puede crear un entorno separado e instalar esos requisitos así:
+En Windows, se puede crear un entorno separado e instalar esos requisitos así.
+El `.venv-py310` de este checkout usa CPython 3.10.11, tiene todos los pins
+instalados y pasó la suite completa el 28-nov-2026 (sección 42 del log). La
+versión de parche 3.10.13 sigue sin validarse.
 
 ```powershell
 py -3.10 -m venv .venv-py310
@@ -28,15 +31,19 @@ Aplicación de escritorio (PySide6) de flujos de nodos al estilo de Orange, con
 patrón MVC. Se abre con la plantilla «Clasificación QML» (Dataset → QML →
 Procesado de resultados → Resultados), que es un flujo editable: se pueden
 añadir, quitar y reconectar nodos con tipos comprobados. Implementado y
-validado (sección 38 del log). Arquitectura y guía para añadir algoritmos y
-nodos: [docs/workbench/README.md](docs/workbench/README.md).
+validado (secciones 38 y 42 del log). Admite varios proyectos abiertos en
+pestañas, estima el tiempo de simulación local y de hardware (supuesto) antes
+de ejecutar y cancela también a mitad de paso. Arquitectura y guía para añadir
+algoritmos y nodos: [docs/workbench/README.md](docs/workbench/README.md).
 
 ```powershell
 .venv-py310\Scripts\python.exe -m src.workbench
 .venv-py310\Scripts\python.exe -m src.workbench.run --template clasificacion-qml
 ```
 
-La segunda orden ejecuta el flujo sin interfaz.
+La segunda orden ejecuta el flujo sin interfaz. Para abrirla con doble clic se puede generar
+`dist\QML Workbench\QML Workbench.exe` con `packaging\build_exe.ps1`, que usa su propio entorno
+`.venv-build` (consulta [docs/workbench/README.md](docs/workbench/README.md#ejecutable-de-windows)).
 
 ## Descenso de gradiente cuántico discreto: M1-M5 integrado
 
@@ -82,9 +89,12 @@ constituyen una evaluación de convergencia o rendimiento del método.
   preparación BSC, la suite completa pasó con 138 pruebas (sección 36 del log);
   el 26 de noviembre, con QML Workbench y las arquitecturas QCNN alternativas,
   pasó con 176 pruebas (sección 40); y el 27 de noviembre, tras corregir el
-  adaptador Qililab y la transpilación sobre índices físicos reales, la suite
-  completa pasa con **180 pruebas OK** (Qt `offscreen`, Python 3.14.3, sección
-  41 del log; validación en CPython 3.10.13 pendiente).
+  adaptador Qililab y la transpilación sobre índices físicos reales, pasó con
+  180 pruebas (sección 41). El 28 de noviembre, con la estimación de tiempos,
+  la cancelación dentro de la simulación y el rediseño de la Workbench, la
+  suite completa pasó con 190 pruebas (sección 42); tras la corrección MVC de
+  la Workbench (sección 44) y la limpieza de la sección 45 pasa con **197 pruebas OK** (Qt `offscreen`) en
+  Python 3.14.3 y en Python 3.10.11 (3.10.13 sin validar).
 - **Flujo y frontera clásica-cuántica:** sin executor, el primer gradiente se
   obtiene mediante parameter-shift exacto y sin ruido; los gradientes siguientes
   usan shots si se configuraron. En M5, cada actualización se ejecuta como
@@ -276,9 +286,16 @@ simulación; ninguna ejecución en hardware**. Detalle en
 - [`slurm/`](slurm/): job arrays para MN5-GPP y plantilla para Ona, con
   parámetros pendientes de confirmar con el BSC.
 
-Las arquitecturas `v1-param-pool` y `qibo` de `src/qcnn_architectures.py` aún
-no están integradas en el transpilador ni en el estimador de coste hardware, que
-siguen asumiendo `v1`.
+- [`src/runtime_estimation.py`](src/runtime_estimation.py): estimación del
+  tiempo de un entrenamiento (simulación local con microcalibración y hardware
+  Ona con los supuestos de `hardware_cost`); la usa la Workbench.
+- [`experiments/make_variational_jobs.py`](experiments/make_variational_jobs.py):
+  genera los trabajos del job array de Slurm.
+
+`hardware_cost` cuenta ya los circuitos de cualquier arquitectura mediante
+`weight_degrees`, pero `v1-param-pool` y `qibo` aún no están integradas en el
+transpilador, en `run_hardware_inference.py` ni en
+`experiments/estimate_hardware_cost.py`, que siguen asumiendo `v1`.
 
 ## Prototipo QCNN actual
 
@@ -367,8 +384,9 @@ model = QCNNModel(
 
 Con las dependencias de `requirements.txt` instaladas:
 
-En este checkout el entorno local verificado es `qml_env`, pero no valida
-CPython 3.10.13. Para probar la configuración objetivo, usa
+En este checkout hay dos entornos verificados: `qml_env` (Python 3.14.3, sin
+los pins objetivo) y `.venv-py310` (Python 3.10.11, con los pins de
+`requirements.txt`). Para probar la configuración objetivo, usa
 `.venv-py310\Scripts\python.exe` (consulta «Entorno objetivo» para crearlo). El
 `requirements.txt` mantiene las versiones fijadas por la rama objetivo y añade
 PySide6 para Workbench; `scikit-learn` está fijado en 1.6.1.

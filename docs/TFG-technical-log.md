@@ -1407,3 +1407,148 @@ Tras el merge `b5abe03` (*Merge rama de ejecución real (Python 3.10.13, Qililab
 - Sincronizada la configuración `.opencode/` (agentes, skills y `record-results`) con `AGENTS.md`.
 - Corregidos los defectos estructurales de `memory/main.tex` y `memory/frontmatter/summary.tex` (`page.I` duplicado y `\phantomsection`) y alineados los guiones `\pending{}` de los capítulos 05–07 y Anexo A con la arquitectura real (QML Workbench PySide6 MVC, línea variacional A–C, cono de luz y plan BSC), manteniendo todos los marcadores `\pending{}` intactos.
 - Añadidos `.gitattributes` (LF para código, docs y scripts Slurm), `.venv-py310/` en `.gitignore` y `results/hardware/local-pilot/README.md`; retirado el worktree obsoleto `tfg-qcnn-algorithm-development` (commit `97f0c0d`, ya contenido en `main`). El paquete externo `qml-interface-tfg-claude-handoff/` queda clasificado como instantánea histórica congelada del 12-nov (`bc877bd`).
+
+## 42. Estimación de tiempos, cancelación dentro de la simulación, rediseño de la Workbench y validación en Python 3.10 (28 de noviembre de 2026)
+
+**Estado: implementado y validado unitariamente sobre un árbol de trabajo sucio basado en `60d870c`, en Python 3.14.3 y en Python 3.10.11. No evaluado; sin commit.**
+
+**Implementado:**
+- **`src/runtime_estimation.py` (nuevo):** estima el tiempo de un entrenamiento sin ejecutarlo.
+  - *Simulación local:* cuenta exactamente los circuitos y los lotes de cada paso según la arquitectura y el optimizador, y los combina con una microcalibración del simulador NumPy activo en la máquina (CPU, BLAS y memoria). La calibración se guarda en caché por arquitectura, número de qubits, codificación y presencia de ruido. Devuelve una horquilla, la RAM estimada y el perfil del dispositivo.
+  - *Hardware (Ona):* reutiliza `src/hardware_cost.py` y marca explícitamente los tiempos de QPU como supuestos. En modo exacto toma 1000 shots como referencia.
+- **`src/hardware_cost.py`:** `circuits_per_sample_step` y `training_cost` aceptan `weight_degrees` (grado estructural de cada peso), de modo que el recuento de circuitos sirve para `v1`, `v1-param-pool` y `qibo`. Sin ese argumento el resultado es el de antes. Solo lo usa `runtime_estimation`: `transpilation.py`, `run_hardware_inference.py` y `estimate_hardware_cost.py` siguen asumiendo `v1`.
+- **Cancelación dentro de la simulación:**
+  - `src/fast_qcnn.py` añade `SimulationCancelled` y el argumento opcional `should_cancel` en `expectations` y `expectations_from_angles`; `src/qcnn_architectures.py` hace lo mismo en `AnsatzQCNN`.
+  - `src/variational_training.py` evalúa los lotes grandes en bloques de 2048 filas, lo que acota también la RAM con matriz de densidad, y propaga `should_cancel` a GD, Adam, SPSA y al optimizador secuencial.
+  - Una cancelación a mitad de paso descarta ese paso y termina con `stop_reason="cancelled"`. Sin cancelación, el flujo aleatorio y los resultados no cambian.
+- **Workbench, modelo y controlador (sin Qt):**
+  - `estimate_dataset_size` en el nodo Dataset (Iris 100, Breast Cancer 569, CSV por número de líneas).
+  - `estimate_runtime` en la interfaz de algoritmos y en la QCNN.
+  - `WorkflowController.estimate_node` y el estado de cancelación en curso (`run_cancelling`, `is_cancelling`).
+  - `Engine.prepare_run` y `run(..., clear_cancel=False)`, para que una cancelación pedida antes de arrancar el hilo no se pierda.
+  - La QCNN muestra el tiempo restante estimado en el progreso. El estado exportado añade `estimated_seconds` y `hardware_estimate`.
+- **Workbench, vista (PySide6):**
+  - Pestañas para tener varios proyectos abiertos a la vez (cerrar, cerrar otros y cerrar todos).
+  - Menús Archivo, Editar, Ver y Ayuda: nuevo desde plantilla, proyecto vacío, renombrar nodo, ajustar el flujo a la vista, contenido de los paneles y restablecer la disposición.
+  - Panel de estimación en los parámetros del nodo QML.
+  - Estado «Deteniendo» al cancelar.
+  - Iconos de la barra del lienzo (`src/workbench/view/icons.py`, nuevo) y cuadrícula que se puede mostrar u ocultar.
+  - La ventana de resultados muestra el coste estimado.
+  - Revisión amplia de estilos.
+
+**Validado (28-nov-2026, `QT_QPA_PLATFORM=offscreen`):**
+- `tests/test_runtime_estimation.py`, 5 pruebas:
+  - el recuento de circuitos coincide con entrenamientos reales en las tres arquitecturas;
+  - simulación, hardware y caché de calibración;
+  - formateadores;
+  - con `should_cancel` devolviendo falso, el resultado es idéntico bit a bit al de referencia;
+  - la cancelación a mitad de paso interrumpe antes de completar el paso.
+- `tests/test_workbench.py` pasa de 18 a 22 pruebas: estimación con el Dataset conectado y desconectado, panel de estimación y estado «Deteniendo», iconos y cuadrícula, y varios proyectos (abrir, cambiar, guardar y cerrar).
+- `qml_env\Scripts\python.exe -B -m unittest discover -s tests -v` (Python 3.14.3): **189 pruebas OK** (43,7 s).
+- `.venv-py310\Scripts\python.exe -B -m unittest discover -s tests -v` (**Python 3.10.11**): **189 pruebas OK** (43,5 s). Es la primera ejecución completa registrada en Python 3.10.
+- `compileall -q src experiments tests` en los dos entornos y `git diff --check`: OK.
+
+**Entorno `.venv-py310`:** existe desde el 27-nov-2026, después de la redacción de la sección 41. Usa **CPython 3.10.11, no 3.10.13**, y tiene instalados todos los pins de `requirements.txt`, comprobado con `pip freeze`. No incluye `qililab`. Valida la rama 3.10 con los pins objetivo, pero no la versión de parche 3.10.13. Esto corrige las notas de las secciones 39 y 41, que daban el entorno 3.10 como inexistente.
+
+**Limitaciones:**
+- La estimación de simulación depende de la carga de la máquina durante la microcalibración.
+- La estimación de hardware hereda los supuestos de `hardware_cost` (latencia por envío, tamaño de lote y tiempo por shot), sin ninguna medida en Ona.
+- La vista sigue validada solo con Qt `offscreen`, sin pruebas de usabilidad.
+- Si la cancelación llega antes de terminar la evaluación del paso 0, el historial queda vacío y la pérdida de validation es `NaN`.
+
+**Actualización (28-nov, barra de proyectos y página de inicio):**
+- *Problema:* al abrir, cerrar o seleccionar un proyecto, las pestañas cambiaban de ancho y recortaban el título («Clasificación Q…»). Qt las medía con la fuente del widget, pero la hoja de estilo las pintaba con otro tamaño y con la seleccionada en negrita. Además, sin proyectos, la barra vacía conservaba su ancho y el botón «+» se desplazaba a la derecha. La «×» de cerrar no se veía en el tema claro.
+- *Corrección:*
+  - `ProjectTabBar` (en `src/workbench/view/main_window.py`) mide cada pestaña con la fuente en negrita y la limita a 120–260 px con altura fija, y se oculta cuando no hay pestañas.
+  - La «×» es ahora un botón propio con icono vectorial que sigue el tema (`close` en `icons.py`).
+  - `style.py` deja de fijar `font-size` y `max-width` en las pestañas.
+- *Página de inicio sin proyectos:*
+  - sustituye la tarjeta pequeña (cuyo botón principal se cortaba) por una columna con explicación, tres tarjetas de acción (nuevo desde plantilla, proyecto vacío y abrir) con sus atajos, la lista de plantillas disponibles y una línea de atajos;
+  - mientras no hay proyecto se ocultan la barra del lienzo y los paneles de resultados, y al abrir uno se restauran las preferencias del menú *Ver*;
+  - `panels.py` tolera dibujar las gráficas con el panel oculto (antes `tight_layout` lanzaba `LinAlgError`).
+- *Validado:* prueba nueva `test_project_tabs_keep_stable_sizes_and_start_page_fills_workspace` (`tests/test_workbench.py`, 23 pruebas). Suite completa **190 pruebas OK** con Qt `offscreen` en Python 3.14.3 y en Python 3.10.11. `compileall` y `git diff --check`: OK. También se revisaron capturas fuera de pantalla con las fuentes reales de Windows en los temas oscuro y claro.
+
+## 43. Ejecutable de Windows de la Workbench (28 de noviembre de 2026)
+
+**Estado: implementado y validado manualmente en esta máquina. No hay instalador; sin commit.**
+
+**Implementado:**
+- **Entorno de build** `.venv-build`, aprobado por el responsable el 28-nov-2026. Usa CPython 3.10.11, los pins de `requirements.txt` salvo `torch` y PyInstaller 6.22.3. `requirements.txt` no cambia.
+- **Archivos en `packaging/`:**
+  - `build_exe.ps1` genera el icono y llama a PyInstaller;
+  - `qml_workbench.spec` define un build *one-folder* sin consola. Incluye las plantillas, los datos de Qibo y los CSV de `sklearn.datasets`. Excluye Torch (la Workbench no lo importa) y los módulos Qt no usados;
+  - `workbench_launcher.py` es el punto de entrada, con la opción `--selftest`;
+  - `make_app_icon.py` dibuja el icono.
+- `.gitignore` añade `.venv-build/`, `build/` y `dist/`.
+
+**Validado (28-nov-2026):**
+- La build termina sin errores. Genera `dist/QML Workbench/QML Workbench.exe`, de unos 309 MB.
+- `--selftest` ejecuta la plantilla «Clasificación QML» (Iris binario, QCNN variacional) en unos 7 s, con código de salida 0. Da train 0,9429, validation 0,9333 y test 0,8667 (checkpoint en el paso 15), igual que `python -m src.workbench.run --template clasificacion-qml` desde el código fuente en `.venv-py310`.
+- La interfaz abre la ventana «Clasificación QML — QML Workbench» y se cierra con código 0.
+
+**Limitaciones:**
+- Solo se ha probado en esta máquina con Windows 11.
+- No incluye la ruta híbrida con PyTorch ni `qililab`.
+- No hay instalador ni accesos directos.
+- La validación de la ventana se limitó a abrirla y cerrarla.
+
+**Actualización (28-nov, icono de la aplicación):**
+- El logo se dibuja en `src/workbench/view/icons.py` (`paint_app_logo` y `app_icon`, en tamaños de 16 a 256 px). `packaging/make_app_icon.py` genera el `.ico` del ejecutable con ese mismo código.
+- La ventana principal y la aplicación (`app.py`) usan el logo en lugar del icono genérico de Qt.
+- En Windows, `app.py` asigna al proceso su propio `AppUserModelID` (`UPO.QMLWorkbench`). Así la barra de tareas muestra el logo también al ejecutar desde el código fuente, y no el icono de Python.
+- *Validado:* la prueba de la Workbench comprueba el icono de la ventana (23 pruebas OK en Python 3.14.3 y 3.10.11). Se reconstruyó el ejecutable y `--selftest` dio código 0 con test 0,8667. Con `WM_GETICON` sobre la ventana del ejecutable en marcha se comprobó que los iconos grande (32 px) y pequeño (16 px) son el logo y coinciden con el del `.exe`.
+
+## 44. Auditoría MVC de la Workbench y corrección de A1–A4 (28 de noviembre de 2026)
+
+**Estado: implementado y validado. Sin commit.**
+
+Una auditoría general, sobre el árbol de trabajo con los cambios sin confirmar de las secciones 42–43, comprobó las fronteras de capa con un grafo de imports AST de `src/`, `experiments/`, `tests/` y `packaging/`. Los imports respetaban el MVC (el modelo y el controlador no importan Qt ni la vista; solo `view/` importa PySide6; el núcleo no importa la Workbench), pero el comportamiento tenía cuatro incumplimientos:
+
+- **A1 (alta):** la vista modificaba el modelo directamente al crear un proyecto vacío (`c.workflow.name = name`) y llamaba a un método privado del controlador (`c._set_dirty(True)`), en contra de lo que afirmaba `docs/workbench/README.md`.
+- **A2 (media):** la lista de proyectos abiertos, el proyecto activo, la apertura única de cada archivo y las reglas de cierre con cambios sin guardar vivían en `view/main_window.py`.
+- **A3 (media):** `view/settings.py` creaba su propio hilo para la estimación de tiempos, mientras que el controlador ya gestionaba el hilo de ejecución.
+- **A4 (baja):** la vista decidía reglas del modelo por el identificador del tipo de nodo (`type_id != "qml"` para la estimación; `type_id == "results"` para el informe final).
+
+**Corrección:**
+- `WorkflowController.new_project(name)` y la propiedad `display_name` (A1).
+- `src/workbench/controller/workspace_controller.py` (nuevo, sin Qt): `WorkspaceController` mantiene los proyectos abiertos (un `WorkflowController` cada uno), el activo y el orden; abre cada `.qmlflow` una sola vez; no cierra un proyecto con cambios sin guardar salvo con `discard=True`; cancela la ejecución antes de cerrar. Emite `project_added`, `project_removed`, `project_moved` y `active_changed`. La ventana solo pregunta al usuario (diálogos) y dibuja pestañas y lienzos a partir de esos eventos (A2).
+- `WorkflowController.estimate_node_async`: el controlador lanza el hilo de estimación y entrega el resultado por `dispatcher` en el hilo de la interfaz; la vista ya no importa `threading` (A3).
+- El modelo declara las reglas en los tipos de nodo: `NodeType.supports_runtime_estimate` (`True` en QML) y `NodeType.produces_final_report` (`True` en Resultados). El controlador las expone con `supports_estimate`, `report` y `final_report`, y la vista las consulta (A4).
+
+**Validado (28-nov-2026, Qt `offscreen`):**
+- `tests/test_workbench.py` pasa de 23 a 29 pruebas:
+  - controlador: reglas de estimación, estimación asíncrona, informe final y nombre del proyecto;
+  - `WorkspaceControllerTests` (2, sin Qt): abrir, activar, mover, cerrar con y sin descartar y abrir cada archivo una vez;
+  - `ArchitectureTests` (2): comprueban sobre el código fuente que el modelo y el controlador no importan Qt ni la vista y que la vista no escribe en el flujo, no usa API privada del controlador, no lanza hilos ni decide por `type_id`. Las cuatro líneas que causaban A1–A4 hacen fallar esas comprobaciones.
+- Suite completa: **196 pruebas OK** en Python 3.14.3 y en Python 3.10.11.
+- Ejecutable reconstruido: `--selftest` con código 0 (test 0,8667) y la ventana abre con su título.
+
+**Pendiente de la auditoría (no abordado aquí):** dos estilos de importación en el núcleo (`if __package__` en siete módulos); carga de datos, partición, métricas y baseline duplicadas entre la Workbench y `src/datasets.py`, `metrics.py` y `classical_baseline.py` (estos importan Torch); `src/` plano de 23 módulos; `main.py` vacío versionado; carpetas vacías `data/`, `notebooks/` y `.dist/`; prompts `docs/opencode-orchestration-*.txt`; `memory/main.pdf` versionado y desactualizado; siete experimentos sin pruebas.
+
+## 45. Limpieza de la estructura del repositorio (28 de noviembre de 2026)
+
+**Estado: implementado y validado. Sin commit.** Continúa los puntos pendientes de la auditoría de la sección 44.
+
+**Cambios:**
+- **Archivos sobrantes:** se elimina `main.py`, que estaba vacío (0 bytes) y no se usaba. También las carpetas vacías y sin versionar `data/`, `notebooks/` y `.dist/`. El agente `qml-developer` de OpenCode ya no tiene como ámbito `main.py`, sino `packaging/**`, que antes no tenía responsable (`AGENTS.md`, `.opencode/agents/coordinator.md`, `.opencode/agents/qml-developer.md` y `.opencode/commands/implement.md`).
+- **Prompts de configuración de OpenCode:** `docs/opencode-orchestration-setup.txt` y `docs/opencode-orchestration-skills-patch.txt` pasan a `.opencode/setup/`, porque son herramientas y no documentación del TFG. El escritor ya no necesita la excepción sobre ese archivo, y la regla que le impide editarlo apunta ahora a `.opencode/setup/**` (`.opencode/agents/thesis-writer.md` y `.opencode/commands/write-results.md`).
+- **Un solo estilo de importación en el núcleo:** siete módulos tenían un bloque `if __package__: … else:` que repetía sus importaciones sin el prefijo del paquete, para poder ejecutarse con `python src/x.py`: `hybrid_model`, `qcnn_architectures`, `qcnn_engine`, `quantum_training`, `quantum_update`, `runtime_estimation` y `variational_training`. Ahora todos usan solo importaciones relativas, como el resto de `src/`. Los ejemplos de `qcnn_engine` y `hybrid_model` se ejecutan con `python -m src.qcnn_engine` y `python -m src.hybrid_model`. Ningún documento indicaba ejecutarlos como script.
+- **Se mantiene, justificado:** `tests/test_hardware_preparation.py` modifica `sys.path` para cargar un adaptador de Qililab simulado, escrito en una carpeta temporal durante la prueba. No es un apaño de importación del proyecto.
+
+**Validado (28-nov-2026):**
+- Prueba nueva `ArchitectureTests.test_core_package_uses_one_import_style`.
+- Suite completa: **197 pruebas OK** con Qt `offscreen`, en Python 3.14.3 y en Python 3.10.11.
+- `compileall` OK.
+- `python -m src.qcnn_engine`, `python -m src.hybrid_model` y `--help` de los experimentos funcionan.
+- El ejecutable reconstruido pasa `--selftest` (test 0,8667).
+
+**Siguen pendientes de la auditoría:**
+- carga de datos, métricas y baseline duplicadas entre la Workbench y `src/datasets.py`, `metrics.py` y `classical_baseline.py`, que importan Torch;
+- `src/` plano de 23 módulos;
+- siete experimentos sin pruebas;
+- las carpetas `results/diagnostics/`, `hardware/`, `reproductions/` y `variational/` sin README de índice.
+
+**Actualización (28-nov, recompilación de la memoria, aprobada por el responsable):** `memory/main.pdf` se había compilado el 7-nov y no recogía los cambios del 27-nov. Se recompiló desde `memory/` con la secuencia del proyecto (`pdflatex`, `bibtex`, `pdflatex`, `pdflatex`) y MiKTeX 26.5 (pdfTeX 4.27), usando `--disable-installer` para que no se instalara ningún paquete.
+- *Resultado:* 43 páginas, sin errores de LaTeX ni referencias sin resolver, y sin necesidad de otra pasada. `bibtex` termina con código 1 por «I found no \citation commands», lo esperado mientras `bibliography.bib` no tenga referencias verificadas. Por eso LaTeX avisa también de que la bibliografía está vacía. Queda un aviso de fuente: el resumen (`frontmatter/summary.tex`, línea 2) pide versalitas en negrita, que Latin Modern no tiene, y se usa la negrita normal.
+- *Corrección de formato:* la primera compilación dio 8 desbordes del margen derecho (hasta 62,8 pt), todos en marcadores `\pending{}` de los capítulos 5 y 6 y del anexo A, causados por rutas largas en `\texttt` que no se pueden partir. `memory/preamble.tex` compone ahora `\pending{}` en bandera a la izquierda (`\raggedright`). Tras el cambio quedan 0 desbordes y 0 líneas demasiado holgadas. No se elimina ni se sustituye ningún marcador.
+- *Contenido:* el marcador del apartado 5.4 (`chapters/05-platform-design.tex`) añade `WorkspaceController` y la comprobación de las fronteras MVC (sección 44). Sigue siendo un marcador pendiente.

@@ -1,10 +1,10 @@
 # QML Workbench: interfaz de la plataforma
 
-**Estado (27 de noviembre de 2026): implementado y validado** (`tests/test_workbench.py`, 18 pruebas OK en el entorno local, Python 3.14.3, plataforma Qt `offscreen`). Python 3.10.13 aún no se ha validado. Es una aplicación de escritorio con PySide6, basada en flujos de nodos al estilo de Orange y organizada según el patrón MVC.
+**Estado (28 de noviembre de 2026): implementado y validado** (`tests/test_workbench.py`, 30 pruebas OK con la plataforma Qt `offscreen`, en `qml_env` con Python 3.14.3 y en `.venv-py310` con Python 3.10.11; la versión de parche 3.10.13 no se ha validado; log técnico, sección 42). Es una aplicación de escritorio con PySide6, basada en flujos de nodos al estilo de Orange y organizada según el patrón MVC.
 
 ## Uso
 
-Para crear el entorno de CPython 3.10.13 e instalar las dependencias de la
+Para crear el entorno de Python 3.10 e instalar las dependencias de la
 interfaz, sigue las instrucciones de
 [Entorno objetivo](../../README.md#entorno-objetivo).
 
@@ -14,15 +14,33 @@ interfaz, sigue las instrucciones de
 
 - Se abre con la plantilla **«Clasificación QML»**: Dataset → QML → Procesado de resultados → Resultados, ya conectados. Es un flujo normal y se puede editar.
 - **Configurar un nodo:** se selecciona y se usa el panel «Parámetros». Los campos se generan a partir del esquema del nodo y del algoritmo elegido. Los cambios válidos se aplican al momento; los errores (por ejemplo, porcentajes que no suman 100) se muestran en el formulario y no se aplican.
-- **Ejecutar:** menú *Ejecutar* o F5. La ejecución va en segundo plano, con progreso en cada nodo, y se puede cancelar con Esc. Solo se recalcula lo que ha cambiado.
+- **Ejecutar:** menú *Ejecutar* o F5. La ejecución va en segundo plano, con progreso y tiempo restante estimado en cada nodo, y se puede cancelar con Esc. La cancelación interrumpe también la simulación a mitad de paso (el botón muestra «Deteniendo» hasta que termina) y descarta ese paso. Solo se recalcula lo que ha cambiado.
+- **Estimar el tiempo:** al seleccionar un nodo QML conectado a un Dataset, el panel «Parámetros» muestra una estimación antes de ejecutar: tiempo de simulación local (recuento exacto de circuitos y microcalibración del simulador en esta máquina, con horquilla y RAM) y tiempo supuesto en el hardware Ona (circuitos, shots y los supuestos de `src/hardware_cost.py`, sin medidas reales). Lo calcula `src/runtime_estimation.py`.
 - **Ver resultados:** aparecen en los dos paneles inferiores al terminar, o al seleccionar un nodo que tenga informe. Con doble clic en «Resultados» se abre el informe completo, con métricas, curvas, matrices de confusión y configuración.
 - **Editar el flujo:**
   - para añadir nodos, se arrastran desde la paleta (o doble clic);
   - para conectar, se arrastra de una salida a una entrada; solo se aceptan tipos compatibles, y los ciclos se rechazan;
   - para desconectar, se arrastra desde una entrada ya conectada;
   - la tecla Supr elimina lo seleccionado.
-- **Proyectos:** se guardan y abren como `*.qmlflow` (JSON).
+- **Proyectos:** se guardan y abren como `*.qmlflow` (JSON). Se pueden tener varios abiertos a la vez, cada uno en una pestaña de la barra de proyectos (clic derecho: cerrar, cerrar otros o cerrar todos). *Archivo* permite crear uno desde plantilla o vacío.
+- **Sin proyectos abiertos:** se muestra una página de inicio con tres accesos (nuevo desde plantilla, proyecto vacío y abrir `.qmlflow`), la lista de plantillas y los atajos. Mientras tanto se ocultan la barra del lienzo y los paneles de resultados, que vuelven con la disposición elegida en *Ver* al abrir un proyecto.
 - **Sin interfaz:** `.venv-py310/Scripts/python.exe -m src.workbench.run --template clasificacion-qml` o `... run proyecto.qmlflow`.
+
+## Ejecutable de Windows
+
+Para abrir la Workbench con doble clic, sin consola, se genera una carpeta con `QML Workbench.exe` (PyInstaller, modo *one-folder*):
+
+```powershell
+.\packaging\build_exe.ps1
+```
+
+- **Entorno de build:** `.venv-build`, con Python 3.10 y los pins de `requirements.txt` salvo `torch`, más PyInstaller. Cómo crearlo se explica en la cabecera de `packaging/build_exe.ps1`. Está separado de `qml_env` y de `.venv-py310`.
+- **Archivos:** `packaging/qml_workbench.spec` (qué se incluye), `packaging/workbench_launcher.py` (punto de entrada) y `packaging/make_app_icon.py` (icono).
+- **Resultado:** `dist/QML Workbench/QML Workbench.exe`, de unos 310 MB. Se ejecuta desde esa carpeta o con un acceso directo a ella, sin instalar Python. `build/` y `dist/` no se versionan.
+- **Sin Torch:** la Workbench no lo importa; solo lo usa el legado híbrido.
+- **Comprobación:** `"QML Workbench.exe" --selftest informe.txt` ejecuta la plantilla «Clasificación QML» sin ventana y escribe el registro en `informe.txt`.
+- **Icono:** el mismo logo aparece en el ejecutable, en la barra de título y en la barra de tareas mientras está en marcha, también al ejecutar desde el código fuente. Se dibuja en `src/workbench/view/icons.py` (`app_icon`).
+- No hay instalador: no crea accesos directos ni entradas en el menú Inicio.
 
 ## Diseño visual
 
@@ -38,10 +56,11 @@ La composición toma como referencia el IBM Quantum Composer solo en disposició
 
 | Zona | Contenido |
 |---|---|
-| Barra superior | Nombre del proyecto, menús Archivo/Editar/Ver/Ayuda, «Guardar» y el botón principal azul «Ejecutar flujo», que pasa a «Cancelar» durante la ejecución |
+| Barra superior | Nombre del proyecto, menús Archivo/Editar/Ver/Ayuda, «Guardar» y el botón principal azul «Ejecutar flujo», que pasa a «Cancelar» durante la ejecución y a «Deteniendo» mientras se cancela |
+| Barra de proyectos | Una pestaña por proyecto abierto, con indicador de cambios sin guardar |
 | Izquierda, «Nodos» | Fichas de colores por categoría (DS, QML, EV, RES), con búsqueda |
-| Centro | Barra de herramientas del lienzo (ajustar, zoom, ejecutar hasta el nodo, eliminar, ajuste a cuadrícula) y lienzo con nodos en forma de ficha de puerta |
-| Derecha | Selector «Parámetros» / «Proyecto (.qmlflow)»: formulario del nodo seleccionado o el archivo del proyecto en vivo, como el panel de OpenQASM |
+| Centro | Barra de herramientas del lienzo con iconos (ajustar, zoom, ejecutar hasta el nodo, eliminar, ajuste a cuadrícula y mostrar u ocultar la cuadrícula) y lienzo con nodos en forma de ficha de puerta |
+| Derecha | Selector «Parámetros» / «Proyecto (.qmlflow)»: formulario del nodo seleccionado (con el panel de estimación de tiempo en el nodo QML) o el archivo del proyecto en vivo, como el panel de OpenQASM |
 | Abajo, izquierda | «Accuracy por partición» (QML frente a las baselines) o «Tabla de métricas» |
 | Abajo, derecha | «Curvas de entrenamiento», «Matriz de confusión» o «Registro» |
 | Barra de estado | Mensajes, progreso y selector de tema claro/oscuro |
@@ -51,10 +70,10 @@ La composición toma como referencia el IBM Quantum Composer solo en disposició
 | Capa | Paquete | Responsabilidad | Importa Qt |
 |---|---|---|---|
 | **Modelo** | `src/workbench/model/` | Grafo (`workflow.py`), puertos con tipo y tipos de datos (`data.py`), esquemas de parámetros (`parameters.py`), registro de nodos (`node.py`) y de algoritmos (`algorithms/`), motor con caché (`engine.py`), preprocesado sin fugas (`preprocessing.py`) y plantillas (`templates.py`) | No |
-| **Controlador** | `src/workbench/controller/` | Único punto por el que la vista cambia o ejecuta el modelo. Emite eventos (`workflow_reset`, `workflow_changed`, `node_state`, `node_progress`, `log`, `run_started`, `run_finished`, `dirty`) y ejecuta en un hilo aparte | No |
+| **Controlador** | `src/workbench/controller/` | Único punto por el que la vista cambia o ejecuta el modelo. `WorkspaceController` gestiona los proyectos abiertos (orden, activo, apertura única por archivo, cierre con cambios sin guardar) y emite `project_added`, `project_removed`, `project_moved` y `active_changed`. `WorkflowController`, uno por proyecto, emite eventos (`workflow_reset`, `workflow_changed`, `node_state`, `node_progress`, `log`, `run_started`, `run_cancelling`, `run_finished`, `dirty`), ejecuta en un hilo aparte y estima el tiempo de un nodo sin ejecutarlo, también en segundo plano (`estimate_node_async`) | No |
 | **Vista** | `src/workbench/view/` | Lienzo (`canvas.py`), formularios generados del esquema (`settings.py`), ventana de resultados (`results_view.py`) y ventana principal (`main_window.py`). `GuiDispatcher` lleva los eventos del hilo de ejecución al hilo de la interfaz | Sí |
 
-La vista nunca modifica el modelo directamente: llama al controlador y se redibuja con sus eventos. Por eso el modelo y el controlador se prueban sin interfaz.
+La vista nunca modifica el modelo directamente: llama al controlador y se redibuja con sus eventos. Tampoco lanza hilos ni decide reglas por el tipo de nodo: lo que admite estimación (`supports_runtime_estimate`) y qué nodo da el informe final (`produces_final_report`) lo declara el modelo. Por eso el modelo y el controlador se prueban sin interfaz, y `ArchitectureTests` comprueba estas fronteras sobre el código (log técnico, sección 44).
 
 ## Tipos de datos (puertos)
 
@@ -73,7 +92,7 @@ La vista nunca modifica el modelo directamente: llama al controlador y se redibu
 
 ## Cómo ampliarla
 
-**Un algoritmo nuevo** se registra en `src/workbench/model/algorithms/` y aparece en el desplegable del nodo QML con su formulario:
+**Un algoritmo nuevo** se registra en `src/workbench/model/algorithms/` y aparece en el desplegable del nodo QML con su formulario. Puede implementar además `estimate_runtime(n_samples, params)` para que el panel de estimación lo muestre; por defecto devuelve `None` y el panel se oculta:
 
 ```python
 @register_algorithm
@@ -119,4 +138,5 @@ class MiNodo(NodeType):
 - **Ejecución:** solo simulación (exacta, con shots o con ruido de sensibilidad). La ejecución en el BSC no está conectada al nodo QML.
 - **Datos:** clasificación binaria; datasets Iris binario, Breast Cancer o CSV con columnas numéricas.
 - **Edición:** no hay deshacer/rehacer, ni nodos de preprocesado o comparación todavía. Son ampliaciones previstas, posibles sin tocar el núcleo.
+- **Estimación de tiempos:** la de simulación depende de la carga de la máquina durante la microcalibración; la de hardware usa supuestos de latencia, lote y tiempo por shot, sin medidas en Ona.
 - **Pruebas de la vista:** se ejecutan con la plataforma Qt `offscreen`. No hay pruebas de usabilidad con usuarios.

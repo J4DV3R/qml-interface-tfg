@@ -41,11 +41,12 @@ reunión, una validación ni un resultado.
   usa el simulador Qibo, no un proveedor de hardware. El CLI está en
   `experiments/run_quantum_training.py`. La suite de 92 pruebas se reejecutó
   en `bc877bd` limpio el 12 de noviembre de 2026 (OK). La validación más
-  reciente pasó la suite completa de 180 pruebas el 27 de noviembre de 2026
-  sobre un árbol de trabajo sucio basado en `b5abe03` (arquitecturas QCNN
-  alternativas y correcciones de Qililab/transpilación física, secciones 40-41
-  del log; con la plataforma Qt `offscreen`, Python 3.14.3); 73, 88, 92, 124,
-  138, 157 y 176 son conteos históricos.
+  reciente pasó la suite completa de 197 pruebas el 28 de noviembre de 2026
+  sobre un árbol de trabajo sucio basado en `60d870c` (estimación de tiempos,
+  cancelación dentro de la simulación y rediseño de la Workbench, sección 42
+  del log; plataforma Qt `offscreen`) tanto en `qml_env` (Python 3.14.3) como
+  en `.venv-py310` (Python 3.10.11); 73, 88, 92, 124, 138, 157, 176, 180, 189, 190 y 196 son
+  conteos históricos.
 - **Nueva línea variacional (implementada, validada unitariamente y evaluada
   en simulación):** `src/fast_qcnn.py` (simulador NumPy vectorizado, idéntico a Qibo
   con error < 1e-10, ~76 veces más rápido) y `src/variational_training.py`
@@ -214,17 +215,31 @@ JSON de resultados y su configuración.
   qubits), `experiments/run_hardware_inference.py`,
   `experiments/estimate_hardware_cost.py`, `experiments/make_variational_jobs.py`,
   `slurm/` (marcadores pendientes), `results/hardware/local-pilot/` y
-  `tests/test_hardware_preparation.py` (21 pruebas). Las arquitecturas
-  `v1-param-pool` y `qibo` aún no están integradas en el transpilador ni en el
-  estimador de coste hardware.
+  `tests/test_hardware_preparation.py` (21 pruebas). `hardware_cost` acepta
+  `weight_degrees` para contar circuitos de cualquier arquitectura (lo usa
+  `src/runtime_estimation.py`), pero `v1-param-pool` y `qibo` aún no están
+  integradas en el transpilador, en `run_hardware_inference.py` ni en
+  `experiments/estimate_hardware_cost.py`.
+- `src/runtime_estimation.py`: estimación del tiempo de un entrenamiento sin
+  ejecutarlo; simulación local (recuento exacto de circuitos + microcalibración
+  en caché del simulador NumPy) y hardware Ona (supuestos de `hardware_cost`).
+  Pruebas en `tests/test_runtime_estimation.py` (sección 42 del log).
 - `src/workbench/`: interfaz QML Workbench (sección 38 del log; implementada
   y validada). Patrón MVC: `model/` (grafo con puertos tipados, esquemas de
   parámetros, registros de nodos y algoritmos, motor con caché, preprocesado
   ajustado solo en train, plantillas `*.qmlflow`; sin Qt), `controller/`
-  (eventos, ejecución en hilo, cancelación; sin Qt) y `view/` (PySide6).
-  Entradas: `python -m src.workbench` y `python -m src.workbench.run`.
-  Documentación en `docs/workbench/README.md`; pruebas en
-  `tests/test_workbench.py`. Solo la vista importa Qt.
+  (`WorkflowController` por proyecto y `WorkspaceController` para los
+  proyectos abiertos; eventos, hilos de ejecución y de estimación, cancelación
+  también a mitad de paso; sin Qt) y `view/` (PySide6; varios proyectos en
+  pestañas, panel de estimación). Entradas: `python -m src.workbench` y
+  `python -m src.workbench.run`. Documentación en `docs/workbench/README.md`;
+  pruebas en `tests/test_workbench.py` (30 pruebas, incluidas `ArchitectureTests` que
+  comprueban las fronteras MVC; sección 44 del log). Solo la vista importa Qt,
+  no escribe el modelo, no lanza hilos ni decide reglas por `type_id`.
+- `packaging/`: ejecutable de Windows de la Workbench con PyInstaller
+  (`build_exe.ps1`, `qml_workbench.spec`, lanzador con `--selftest` e icono).
+  Usa el entorno `.venv-build` (pins sin `torch` + PyInstaller); la salida
+  `dist/` y `build/` no se versiona (sección 43 del log).
 - `tests/test_qcnn.py`: pruebas unitarias del prototipo.
 - `tests/test_quantum_engine.py`, `tests/test_optimizers.py`,
   `tests/test_quantum_update.py`, `tests/test_quantum_training.py`,
@@ -263,7 +278,7 @@ subagentes:
 | Agente | Uso | Edición |
 |---|---|---|
 | `coordinator` | Planifica, delega, serializa ediciones e integra entregas. | Ninguna; solo delega. |
-| `qml-developer` | Código Python/Qibo en `src/`, `experiments/`, `tests/` y `main.py`. | Solo esas rutas. |
+| `qml-developer` | Código Python/Qibo en `src/`, `experiments/`, `tests/` y `packaging/`. | Solo esas rutas. |
 | `methodology` | Diseño experimental, particiones, fuga de datos, métricas, semillas, reproducibilidad, estadística y límites. | Solo lectura; excepción: `docs/reviews/methodology/` cuando se le asigne. |
 | `thesis-writer` | Documentación Markdown y capítulos LaTeX en español académico. | `docs/`, `memory/` y `README.md`, con excepciones. |
 | `reviewer` | Auditoría independiente de código, metodología, evidencia y coherencia. | Ninguna; solo lectura. |
@@ -412,8 +427,12 @@ TFG en cada mensaje.
 - Entorno verificado de este checkout: `qml_env\Scripts\python.exe`, Python
   3.14.3, Qibo 0.1.11, NumPy 2.5.3, SciPy 1.18.1, Torch 2.14.0,
   scikit-learn 1.9.1; `pip check` informó que no hay dependencias rotas.
-  Este entorno local no valida los pins objetivo de Python 3.10.13; usa un
-  entorno separado para esa versión.
+  Este entorno local no valida los pins objetivo.
+- Entorno de pins objetivo: `.venv-py310\Scripts\python.exe`, **CPython
+  3.10.11** (no 3.10.13), con todos los pins de `requirements.txt` instalados
+  (comprobado con `pip freeze` el 28-nov-2026) y sin `qililab`. La suite
+  completa pasó ahí el 28-nov-2026 (sección 42 del log). La versión de parche
+  3.10.13 sigue sin validarse.
 - El Python global no tiene Qibo. Ejecuta pruebas/comandos con `qml_env\Scripts\python.exe`
   o activa explícitamente el entorno del proyecto.
 - No instales, elimines ni fijes dependencias sin aprobación; una futura limpieza
