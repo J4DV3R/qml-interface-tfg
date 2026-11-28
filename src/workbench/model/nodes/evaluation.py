@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 import numpy as np
-from sklearn.linear_model import LogisticRegression
 
-from src.variational_training import binary_metrics, mse
+from src.classical_baseline import fit_logistic_regression, majority_label
+from src.metrics import binary_metrics, mse
 
 from ..data import EVALUATION_REPORT, TRAINING_RESULT, EvaluationReport
 from ..node import NodeType, PortSpec, RunContext, register_node
@@ -42,12 +42,13 @@ class EvaluationNode(NodeType):
 
         baselines: dict[str, dict[str, Any]] = {}
         if params["baselines"]:
-            majority = 1.0 if np.sum(splits.train_y == 1) >= np.sum(splits.train_y == -1) else -1.0
+            # Same baselines as the experiments (src.classical_baseline), fitted on train.
+            majority = majority_label(splits.train_y)
             baselines["Clase mayoritaria"] = {
                 split: binary_metrics(np.full(len(splits.get(split)[1]), majority), splits.get(split)[1])["accuracy"]
                 for split in SPLITS}
             seed = splits.description.get("seed", 0)
-            logistic = LogisticRegression(random_state=seed, max_iter=1000).fit(splits.train_x, splits.train_y)
+            logistic = fit_logistic_regression(splits.train_x, splits.train_y, seed)
             baselines["Regresión logística"] = {
                 split: float(np.mean(logistic.predict(splits.get(split)[0]) == splits.get(split)[1]))
                 for split in SPLITS}

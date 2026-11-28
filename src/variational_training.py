@@ -41,6 +41,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from .execution import ExecutionConfig
+from .metrics import binary_metrics, mse
 from .fast_qcnn import FastQCNN, FastQCNNConfig, SimulationCancelled, sample_expectations, weight_occurrences
 from .qcnn_architectures import AnsatzQCNN, build_ansatz
 from .qcnn_engine import QCNNConfig, parameter_shift_gradient, predict
@@ -245,32 +246,8 @@ class QiboEvaluator:
 
 
 # ---------------------------------------------------------------- metrics
-def binary_metrics(predictions, targets) -> dict[str, float]:
-    """Accuracy/precision/recall/F1 for -1/+1 labels, threshold at 0."""
-    predicted = np.where(np.asarray(predictions, dtype=float).reshape(-1) >= 0.0, 1.0, -1.0)
-    actual = np.asarray(targets, dtype=float).reshape(-1)
-    tp = int(np.sum((actual == 1) & (predicted == 1)))
-    fp = int(np.sum((actual != 1) & (predicted == 1)))
-    fn = int(np.sum((actual == 1) & (predicted != 1)))
-    tn = int(np.sum((actual != 1) & (predicted != 1)))
-    precision = tp / (tp + fp) if tp + fp else 0.0
-    recall = tp / (tp + fn) if tp + fn else 0.0
-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    return {
-        "accuracy": float(np.mean(predicted == actual)),
-        "precision": float(precision),
-        "recall": float(recall),
-        "f1": float(f1),
-        "balanced_accuracy": float(
-            0.5 * (recall + (tn / (tn + fp) if tn + fp else 0.0))
-        ),
-        "confusion": {"tp": tp, "fp": fp, "tn": tn, "fn": fn},
-        "support": int(actual.size),
-    }
-
-
-def mse(predictions, targets) -> float:
-    return float(np.mean((np.asarray(predictions).reshape(-1) - np.asarray(targets).reshape(-1)) ** 2))
+# Metrics live in src.metrics (shared by every training line and the Workbench);
+# binary_metrics and mse stay importable from here for the runners.
 
 
 # ---------------------------------------------------------------- config

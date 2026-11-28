@@ -30,9 +30,9 @@ import time
 from typing import Any
 
 import numpy as np
-from sklearn.linear_model import LogisticRegression
 
-from src.datasets import load_binary_breast_cancer_splits, load_binary_iris_splits
+from src.classical_baseline import fit_logistic_regression, majority_label
+from src.datasets import PARTITIONS, load_dataset_partitions
 from src.fast_qcnn import FastQCNNConfig
 from src.qcnn_engine import initialize_weights
 from src.variational_training import (
@@ -104,19 +104,12 @@ def _fingerprint(array: np.ndarray) -> str:
 
 
 def load_partitions(dataset: str, seed: int, n_components: int):
-    if dataset == "iris":
-        splits = load_binary_iris_splits(seed=seed)
-    else:
-        splits = load_binary_breast_cancer_splits(seed=seed, n_components=n_components)
-
-    def arr(tensor, flat=False):
-        value = tensor.detach().cpu().numpy().astype(float)
-        return value.reshape(-1) if flat else value
-
+    # NumPy core of src.datasets (float32 features, as the historical tensors);
+    # the fingerprints below match those stored in the phase A-C manifests.
+    splits = load_dataset_partitions(dataset, seed, n_components=n_components)
     data = {
-        "train": (arr(splits.train_features), arr(splits.train_targets, True)),
-        "validation": (arr(splits.validation_features), arr(splits.validation_targets, True)),
-        "test": (arr(splits.test_features), arr(splits.test_targets, True)),
+        name: (splits.partition(name)[0].astype(float), splits.partition(name)[1].astype(float))
+        for name in PARTITIONS
     }
     summary = {
         name: {
@@ -133,8 +126,8 @@ def load_partitions(dataset: str, seed: int, n_components: int):
 
 def baselines(data, seed: int, include_test: bool) -> dict[str, Any]:
     train_x, train_y = data["train"]
-    majority = 1.0 if np.sum(train_y == 1) >= np.sum(train_y == -1) else -1.0
-    logistic = LogisticRegression(random_state=seed, max_iter=1000).fit(train_x, train_y)
+    majority = majority_label(train_y)
+    logistic = fit_logistic_regression(train_x, train_y, seed)
     out: dict[str, Any] = {
         "majority_class": {"label": majority, "fitted_on": "train"},
         "logistic_regression": {"C": 1.0, "fitted_on": "train", "features": "same normalized features as the QCNN"},

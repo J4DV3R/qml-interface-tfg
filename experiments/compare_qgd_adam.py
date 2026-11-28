@@ -32,6 +32,7 @@ from src.datasets import (
     load_binary_iris_splits,
 )
 from src.execution import ExecutionConfig
+from src.metrics import basic_binary_metrics
 from src.hybrid_model import QCNNModel
 from src.qcnn_engine import QCNNConfig, initialize_weights, predict
 from src.quantum_training import (
@@ -174,40 +175,9 @@ def _resolve_new_output_path(output: Path) -> Path:
 
 
 def _binary_metrics(predictions, targets) -> dict[str, float]:
-    prediction_values = np.asarray(predictions, dtype=float).reshape(-1)
-    target_values = np.asarray(targets, dtype=float).reshape(-1)
-    if prediction_values.shape != target_values.shape or not target_values.size:
-        raise ValueError("predictions and targets must have equal non-empty shape.")
-    if not np.isfinite(prediction_values).all() or not np.isfinite(target_values).all():
-        raise ValueError("predictions and targets must be finite.")
-    if not np.all((target_values == -1.0) | (target_values == 1.0)):
-        raise ValueError("binary targets must use the -1/+1 encoding.")
-    predicted_labels = np.where(prediction_values >= 0.0, 1.0, -1.0)
-    actual_positive = target_values == 1.0
-    predicted_positive = predicted_labels == 1.0
-    true_positive = int(np.count_nonzero(actual_positive & predicted_positive))
-    false_positive = int(np.count_nonzero(~actual_positive & predicted_positive))
-    false_negative = int(np.count_nonzero(actual_positive & ~predicted_positive))
-    precision_denominator = true_positive + false_positive
-    recall_denominator = true_positive + false_negative
-    precision = (
-        true_positive / precision_denominator if precision_denominator else 0.0
-    )
-    recall = (
-        true_positive / recall_denominator if recall_denominator else 0.0
-    )
-    f1 = (
-        2.0 * precision * recall / (precision + recall)
-        if precision + recall
-        else 0.0
-    )
-    return {
-        "accuracy": float(np.mean(predicted_labels == target_values)),
-        "precision": float(precision),
-        "recall": float(recall),
-        "f1": float(f1),
-        "support": float(target_values.size),
-    }
+    """Validated accuracy, precision, recall and F1 plus support (src.metrics)."""
+    metrics = basic_binary_metrics(predictions, targets, validate=True)
+    return {**metrics, "support": float(np.asarray(targets).size)}
 
 
 def _partition_metrics(predictions, targets) -> dict[str, Any]:

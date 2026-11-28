@@ -9,6 +9,8 @@ from typing import Any, Mapping
 import numpy as np
 from sklearn.datasets import load_breast_cancer, load_iris
 
+from src.datasets import load_binary_iris_arrays, load_breast_cancer_arrays
+
 from ..data import DATASET, Dataset
 from ..node import NodeType, PortSpec, RunContext, register_node
 from ..parameters import ChoiceParam, Param, StringParam
@@ -19,16 +21,17 @@ SOURCES = [("iris-binary", "Iris (setosa / versicolor)"),
 
 
 def load_builtin(source: str) -> Dataset:
+    # Arrays come from the core loaders (src.datasets), the same ones the experiments use.
     if source == "iris-binary":
-        iris = load_iris()
-        selected = iris.target < 2
-        return Dataset("Iris binario", iris.data[selected], 2 * iris.target[selected] - 1,
-                       list(iris.feature_names), ["setosa", "versicolor"],
+        values, labels = load_binary_iris_arrays()
+        return Dataset("Iris binario", values, labels, list(load_iris().feature_names),
+                       ["setosa", "versicolor"],
                        {"source": "sklearn.datasets.load_iris", "classes": "setosa=-1, versicolor=+1"})
     if source == "breast-cancer":
-        data = load_breast_cancer()
-        return Dataset("Breast Cancer Wisconsin", data.data, data.target, list(data.feature_names),
-                       list(data.target_names), {"source": "sklearn.datasets.load_breast_cancer"})
+        values, labels = load_breast_cancer_arrays()
+        names = load_breast_cancer()
+        return Dataset("Breast Cancer Wisconsin", values, labels, list(names.feature_names),
+                       list(names.target_names), {"source": "sklearn.datasets.load_breast_cancer"})
     raise ValueError(f"fuente desconocida {source!r}")
 
 

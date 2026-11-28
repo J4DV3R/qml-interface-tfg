@@ -32,6 +32,7 @@ import numpy as np
 
 from .circuit_execution import CircuitExecutor, QiboSimulatorExecutor
 from .execution import ExecutionConfig
+from .metrics import basic_binary_metrics
 from .qcnn_engine import (
     QCNNConfig,
     initialize_weights,
@@ -231,34 +232,8 @@ def _parameter_occurrences_per_sample(model_config: QCNNConfig) -> int:
 
 
 def _binary_metrics(predictions, targets) -> dict[str, float]:
-    """Calculate binary classification metrics from one prediction pass."""
-    predicted_values = np.asarray(predictions, dtype=float).reshape(-1)
-    target_values = np.asarray(targets, dtype=float).reshape(-1)
-    predicted_labels = np.where(predicted_values >= 0.0, 1.0, -1.0)
-    actual_positive = target_values == 1.0
-    predicted_positive = predicted_labels == 1.0
-    true_positive = int(np.count_nonzero(actual_positive & predicted_positive))
-    false_positive = int(np.count_nonzero(~actual_positive & predicted_positive))
-    false_negative = int(np.count_nonzero(actual_positive & ~predicted_positive))
-    precision_denominator = true_positive + false_positive
-    recall_denominator = true_positive + false_negative
-    precision = (
-        true_positive / precision_denominator if precision_denominator else 0.0
-    )
-    recall = (
-        true_positive / recall_denominator if recall_denominator else 0.0
-    )
-    f1 = (
-        2.0 * precision * recall / (precision + recall)
-        if precision + recall
-        else 0.0
-    )
-    return {
-        "accuracy": float(np.mean(predicted_labels == target_values)),
-        "precision": float(precision),
-        "recall": float(recall),
-        "f1": float(f1),
-    }
+    """Accuracy, precision, recall and F1 from one prediction pass (src.metrics)."""
+    return basic_binary_metrics(predictions, targets, validate=False)
 
 
 def _evaluate_partition(weights, features, targets, model_config):
