@@ -21,14 +21,9 @@ from typing import Any
 
 import numpy as np
 
-if __package__:
-    from .fast_qcnn import FastQCNN, FastQCNNConfig
-    from .hardware_cost import TIME_MODELS, inference_cost, training_cost
-    from .qcnn_architectures import AnsatzQCNN, build_ansatz
-else:  # pragma: no cover - direct execution from src/
-    from fast_qcnn import FastQCNN, FastQCNNConfig
-    from hardware_cost import TIME_MODELS, inference_cost, training_cost
-    from qcnn_architectures import AnsatzQCNN, build_ansatz
+from .fast_qcnn import FastQCNN, FastQCNNConfig
+from .hardware_cost import TIME_MODELS, inference_cost, training_cost
+from .qcnn_architectures import AnsatzQCNN, build_ansatz
 
 _CHUNK_SIZE = 2048
 _CALIBRATION_LOCK = threading.Lock()

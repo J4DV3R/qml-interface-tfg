@@ -44,10 +44,7 @@ import math
 
 import numpy as np
 
-if __package__:
-    from .fast_qcnn import SHIFT, FastQCNN, FastQCNNConfig, SimulationCancelled, qcnn_layout
-else:  # pragma: no cover - direct execution from src/
-    from fast_qcnn import SHIFT, FastQCNN, FastQCNNConfig, SimulationCancelled, qcnn_layout
+from .fast_qcnn import SHIFT, FastQCNN, FastQCNNConfig, SimulationCancelled, qcnn_layout
 
 
 ARCHITECTURES = ("v1", "v1-param-pool", "qibo")

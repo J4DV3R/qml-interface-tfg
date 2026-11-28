@@ -8,24 +8,14 @@ import numpy as np
 import torch
 from torch import nn
 
-if __package__:
-    from .circuit_execution import CircuitExecutor
-    from .data_encoding import encoding_scale
-    from .execution import ExecutionConfig
-    from .qcnn_engine import (
-        depolarizing_noise_model as _depolarizing_noise_model,
-        expectation_z as _expectation_z,
-        simulate_qcnn as _engine_simulate_qcnn,
-    )
-else:
-    from circuit_execution import CircuitExecutor
-    from data_encoding import encoding_scale
-    from execution import ExecutionConfig
-    from qcnn_engine import (
-        depolarizing_noise_model as _depolarizing_noise_model,
-        expectation_z as _expectation_z,
-        simulate_qcnn as _engine_simulate_qcnn,
-    )
+from .circuit_execution import CircuitExecutor
+from .data_encoding import encoding_scale
+from .execution import ExecutionConfig
+from .qcnn_engine import (
+    depolarizing_noise_model as _depolarizing_noise_model,
+    expectation_z as _expectation_z,
+    simulate_qcnn as _engine_simulate_qcnn,
+)
 
 
 def _simulate_qcnn(

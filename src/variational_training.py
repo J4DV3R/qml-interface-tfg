@@ -40,16 +40,10 @@ from typing import Any, Protocol
 
 import numpy as np
 
-if __package__:
-    from .execution import ExecutionConfig
-    from .fast_qcnn import FastQCNN, FastQCNNConfig, SimulationCancelled, sample_expectations, weight_occurrences
-    from .qcnn_architectures import AnsatzQCNN, build_ansatz
-    from .qcnn_engine import QCNNConfig, parameter_shift_gradient, predict
-else:  # pragma: no cover - direct execution from src/
-    from execution import ExecutionConfig
-    from fast_qcnn import FastQCNN, FastQCNNConfig, SimulationCancelled, sample_expectations, weight_occurrences
-    from qcnn_architectures import AnsatzQCNN, build_ansatz
-    from qcnn_engine import QCNNConfig, parameter_shift_gradient, predict
+from .execution import ExecutionConfig
+from .fast_qcnn import FastQCNN, FastQCNNConfig, SimulationCancelled, sample_expectations, weight_occurrences
+from .qcnn_architectures import AnsatzQCNN, build_ansatz
+from .qcnn_engine import QCNNConfig, parameter_shift_gradient, predict
 
 
 OPTIMIZERS = ("gd", "adam", "spsa", "sequential")

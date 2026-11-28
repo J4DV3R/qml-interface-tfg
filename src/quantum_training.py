@@ -30,30 +30,19 @@ import warnings
 
 import numpy as np
 
-if __package__:
-    from .circuit_execution import CircuitExecutor, QiboSimulatorExecutor
-    from .execution import ExecutionConfig
-    from .qcnn_engine import (
-        QCNNConfig,
-        initialize_weights,
-        parameter_shift_gradient,
-        predict,
-    )
-    from .quantum_update import (
-        QGDConfig,
-        estimate_update_resources,
-        quantum_update_step,
-    )
-else:  # Allows running this file from the src directory during development.
-    from circuit_execution import CircuitExecutor, QiboSimulatorExecutor
-    from execution import ExecutionConfig
-    from qcnn_engine import (
-        QCNNConfig,
-        initialize_weights,
-        parameter_shift_gradient,
-        predict,
-    )
-    from quantum_update import QGDConfig, estimate_update_resources, quantum_update_step
+from .circuit_execution import CircuitExecutor, QiboSimulatorExecutor
+from .execution import ExecutionConfig
+from .qcnn_engine import (
+    QCNNConfig,
+    initialize_weights,
+    parameter_shift_gradient,
+    predict,
+)
+from .quantum_update import (
+    QGDConfig,
+    estimate_update_resources,
+    quantum_update_step,
+)
 
 
 _UINT32_MODULUS = 1 << 32

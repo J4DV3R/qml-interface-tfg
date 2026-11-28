@@ -23,28 +23,16 @@ from qibo import gates
 from qibo.models import Circuit
 from qibo.noise import DepolarizingError, NoiseModel
 
-if __package__:
-    from .circuit_execution import (
-        CircuitExecutor,
-        QiboSimulatorExecutor,
-        qibo_local_depolarizing_sensitivity_transform,
-        validate_counts,
-    )
-    from .data_encoding import add_angle_encoding, add_phase_encoding
-    from .execution import ExecutionConfig
-    from .pooling import add_pooling_layer
-    from .qcnn_circuit import add_conv_layer
-else:
-    from circuit_execution import (
-        CircuitExecutor,
-        QiboSimulatorExecutor,
-        qibo_local_depolarizing_sensitivity_transform,
-        validate_counts,
-    )
-    from data_encoding import add_angle_encoding, add_phase_encoding
-    from execution import ExecutionConfig
-    from pooling import add_pooling_layer
-    from qcnn_circuit import add_conv_layer
+from .circuit_execution import (
+    CircuitExecutor,
+    QiboSimulatorExecutor,
+    qibo_local_depolarizing_sensitivity_transform,
+    validate_counts,
+)
+from .data_encoding import add_angle_encoding, add_phase_encoding
+from .execution import ExecutionConfig
+from .pooling import add_pooling_layer
+from .qcnn_circuit import add_conv_layer
 
 
 @dataclass(frozen=True)

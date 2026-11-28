@@ -26,20 +26,12 @@ import numpy as np
 from qibo import gates
 from qibo.models import Circuit
 
-if __package__:
-    from .circuit_execution import (
-        CircuitExecutor,
-        QiboSimulatorExecutor,
-        ResourceProfile,
-        validate_counts,
-    )
-else:
-    from circuit_execution import (
-        CircuitExecutor,
-        QiboSimulatorExecutor,
-        ResourceProfile,
-        validate_counts,
-    )
+from .circuit_execution import (
+    CircuitExecutor,
+    QiboSimulatorExecutor,
+    ResourceProfile,
+    validate_counts,
+)
 
 
 @dataclass(frozen=True)
