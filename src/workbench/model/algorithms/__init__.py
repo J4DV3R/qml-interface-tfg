@@ -46,6 +46,12 @@ class QMLAlgorithm(ABC):
     def cross_validate(self, values: Mapping[str, Any]) -> list[str]:
         return []
 
+    def estimate_runtime(
+        self, n_samples: int, params: Mapping[str, Any], *, force_recalibrate: bool = False
+    ) -> Any | None:
+        """Optional runtime estimate for ``n_samples`` and current parameters."""
+        return None
+
     @abstractmethod
     def fit(self, splits: Splits, params: Mapping[str, Any], context: RunContext) -> FitOutcome:
         """Train using train and validation only; never touch ``splits.test_*``."""

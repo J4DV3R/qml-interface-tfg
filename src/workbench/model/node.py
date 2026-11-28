@@ -58,6 +58,10 @@ class NodeType:
     description: str = ""
     inputs: Sequence[PortSpec] = ()
     outputs: Sequence[PortSpec] = ()
+    #: The node can estimate its runtime before running (see WorkflowController.estimate_node).
+    supports_runtime_estimate: bool = False
+    #: The node's "report" output is the workflow's final report shown after a run.
+    produces_final_report: bool = False
 
     def parameter_schema(self, values: Mapping[str, Any] | None = None) -> list[Param]:
         """Schema for the current values (it may depend on them, e.g. the chosen algorithm)."""

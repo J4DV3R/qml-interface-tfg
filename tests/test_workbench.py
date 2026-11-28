@@ -210,6 +210,146 @@ class ControllerTests(unittest.TestCase):
         stopped = train_variational_qcnn(*args, np.random.default_rng(3), callback=lambda r: r["step"] < 2)
         self.assertEqual((stopped.stop_reason, stopped.steps_completed), ("cancelled", 2))
 
+    def test_estimate_node_connected_and_disconnected(self):
+        controller = WorkflowController(run_in_background=False)
+        controller.new_from_template("clasificacion-qml")
+        ok = controller.estimate_node("qml")
+        self.assertIsNotNone(ok)
+        self.assertEqual(ok["status"], "ok")
+        self.assertGreater(ok["estimate"].simulation.seconds, 0.0)
+        self.assertGreater(ok["estimate"].hardware.training_circuits, 0)
+
+        link = next(l for l in controller.workflow.links.values() if l.target_node == "qml")
+        controller.disconnect(link.link_id)
+        missing = controller.estimate_node("qml")
+        self.assertEqual(missing["status"], "missing_dataset")
+        self.assertIsNone(controller.estimate_node("dataset"))
+
+    def test_estimate_rules_async_estimate_and_final_report(self):
+        controller = WorkflowController(run_in_background=False)
+        controller.new_from_template("clasificacion-qml")
+        # Which nodes can be estimated is declared by the model's node types.
+        self.assertEqual({n for n in controller.workflow.nodes if controller.supports_estimate(n)}, {"qml"})
+        self.assertFalse(controller.supports_estimate(None))
+        received = []
+        controller.estimate_node_async("qml", None, received.append)
+        self.assertEqual(received[0]["status"], "ok")
+        controller.estimate_node_async("dataset", None, received.append)
+        self.assertIsNone(received[1])
+
+        controller = WorkflowController(small_flow(steps=2), run_in_background=False)
+        states = {}
+        controller.subscribe(lambda ev, pl: states.update(pl["states"]) if ev == "run_finished" else None)
+        controller.run()
+        report = controller.final_report(states)
+        self.assertIsNotNone(report)
+        self.assertIs(report, controller.report("r"))
+        self.assertIsNone(controller.final_report({}))
+
+    def test_new_project_takes_its_name_through_the_controller(self):
+        controller = WorkflowController(run_in_background=False)
+        controller.new_project("Mi experimento")
+        self.assertEqual((controller.workflow.name, controller.display_name, controller.dirty),
+                         ("Mi experimento", "Mi experimento", True))
+        with tempfile.TemporaryDirectory() as tmp:
+            controller.save(Path(tmp) / "guardado")
+            self.assertEqual(controller.display_name, "guardado")
+
+
+class WorkspaceControllerTests(unittest.TestCase):
+    """Open-project rules, without Qt."""
+
+    def setUp(self):
+        from src.workbench.controller import WorkspaceController
+
+        self.workspace = WorkspaceController(run_in_background=False)
+        self.events = []
+        self.workspace.subscribe(lambda ev, pl: self.events.append((ev, pl)))
+
+    def names(self, event):
+        return [pl for ev, pl in self.events if ev == event]
+
+    def test_open_activate_move_and_close_with_unsaved_changes(self):
+        ws = self.workspace
+        first = ws.new_from_template("clasificacion-qml")
+        second = ws.new_project("Segundo")
+        self.assertEqual(ws.projects, [first, second])
+        self.assertIs(ws.active, second)
+        self.assertEqual([pl["index"] for pl in self.names("project_added")], [0, 1])
+
+        ws.activate(first)
+        self.assertIs(ws.active, first)
+        ws.move(0, 1)
+        self.assertEqual(ws.projects, [second, first])
+        self.assertEqual(self.names("project_moved")[-1], {"source": 0, "target": 1})
+
+        # Unsaved changes are kept unless the caller discards them.
+        self.assertTrue(first.dirty)
+        self.assertFalse(ws.close(first))
+        self.assertEqual(len(ws), 2)
+        self.assertEqual(ws.unsaved(), [second, first])
+        self.assertTrue(ws.close(first, discard=True))
+        self.assertIs(ws.active, second)  # the neighbour becomes active
+        self.assertFalse(ws.close_all())
+        self.assertTrue(ws.close_all(discard=True))
+        self.assertEqual(len(ws), 0)
+        self.assertIsNone(ws.active)
+        self.assertIsNone(self.names("active_changed")[-1]["controller"])
+
+    def test_a_file_is_opened_once_and_failures_add_nothing(self):
+        ws = self.workspace
+        with tempfile.TemporaryDirectory() as tmp:
+            saved = ws.new_from_template("clasificacion-qml").save(Path(tmp) / "flujo")
+            ws.close_all(discard=True)
+            opened = ws.open(saved)
+            self.assertFalse(opened.dirty)
+            ws.new_project()
+            self.assertIs(ws.open(str(saved)), opened)
+            self.assertIs(ws.active, opened)
+            self.assertEqual(len(ws), 2)
+            self.assertTrue(ws.close_others(opened, discard=True))
+            self.assertEqual(ws.projects, [opened])
+        with self.assertRaises(Exception):
+            ws.new_from_template("no-existe")
+        self.assertEqual(len(ws), 1)
+
+
+class ArchitectureTests(unittest.TestCase):
+    """The MVC boundaries of the Workbench, checked on the source code."""
+
+    WB = ROOT / "src" / "workbench"
+
+    def sources(self, *parts):
+        return {path: path.read_text(encoding="utf-8") for path in (self.WB.joinpath(*parts)).rglob("*.py")}
+
+    def test_model_and_controller_do_not_import_qt_or_the_view(self):
+        import re
+
+        for layer in ("model", "controller"):
+            for path, text in self.sources(layer).items():
+                self.assertIsNone(re.search(r"^\s*(from|import) PySide6", text, re.M), path)
+                self.assertIsNone(re.search(r"^\s*from \.\.(\.)?view", text, re.M), path)
+        for path, text in self.sources("model").items():
+            self.assertIsNone(re.search(r"^\s*from \.\.(\.)?controller", text, re.M), path)
+
+    def test_view_does_not_write_the_model_nor_run_threads(self):
+        import re
+
+        for path, text in self.sources("view").items():
+            # Writes go through public controller commands, never to the workflow or private API.
+            self.assertIsNone(re.search(r"\.workflow\.\w+(\[[^\]]*\])?\s*=[^=]", text), path)
+            self.assertIsNone(re.search(r"controller\._|\bc\._", text), path)
+            # Background work (runs, estimates) is owned by the controller.
+            self.assertIsNone(re.search(r"^\s*import threading|Thread\(", text, re.M), path)
+            # Node-type rules are asked to the controller/model, not hard-coded in the view.
+            self.assertIsNone(re.search(r"type_id\s*[!=]=\s*\"(qml|results)\"", text), path)
+
+    def test_core_package_uses_one_import_style(self):
+        # src/ is imported as a package (``python -m src.x``): internal imports are
+        # relative, with no ``if __package__`` fallback to bare module names.
+        for path in (ROOT / "src").glob("*.py"):
+            self.assertNotIn("if __package__", path.read_text(encoding="utf-8"), path)
+
 
 @unittest.skipUnless(__import__("importlib").util.find_spec("PySide6"), "PySide6 not installed")
 class ViewSmokeTests(unittest.TestCase):
@@ -225,6 +365,7 @@ class ViewSmokeTests(unittest.TestCase):
         window = MainWindow()
         self.assertEqual(set(window.scene.nodes), {"dataset", "qml", "evaluation", "results"})
         self.assertEqual(len(window.scene.links), 3)
+        window.scene.clearSelection()
         window.scene.nodes["qml"].setSelected(True)
         app.processEvents()
         self.assertEqual(window.settings.node_id, "qml")
@@ -329,6 +470,239 @@ class ViewSmokeTests(unittest.TestCase):
         drag(point("dataset", "data", True), point("results", "report", False))
         self.assertNotIn(("dataset", "results"), links())
         self.assertTrue(any("incompatibles" in m for m in messages))
+        window.controller.dirty = False
+        window.close()
+
+    def test_estimate_panel_visibility_and_deteniendo_cancel_state(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        import time
+
+        from PySide6.QtWidgets import QApplication
+
+        from src.workbench.view.main_window import MainWindow
+
+        app = QApplication.instance() or QApplication([])
+        window = MainWindow()
+        window.show()
+        window.scene.nodes["dataset"].setSelected(True)
+        app.processEvents()
+        self.assertFalse(window.settings.estimate_panel.isVisible())
+
+        window.scene.clearSelection()
+        window.scene.nodes["qml"].setSelected(True)
+        app.processEvents()
+        self.assertTrue(window.settings.estimate_panel.isVisible())
+        deadline = time.time() + 10
+        while "~" not in window.settings.estimate_panel.sim_value.text() and time.time() < deadline:
+            app.processEvents()
+            time.sleep(0.02)
+        self.assertIn("~", window.settings.estimate_panel.sim_value.text())
+        self.assertIn("~", window.settings.estimate_panel.hw_value.text())
+
+        # Start a slow noisy qibo sequential run and cancel immediately -> button switches to "Deteniendo".
+        window.controller.set_params("qml", {
+            "architecture": "qibo",
+            "optimizer": "sequential",
+            "execution": "noisy",
+            "max_steps": 50,
+        })
+        window.controller.run()
+        t_wait = time.time() + 5
+        while not window.controller.is_running and time.time() < t_wait:
+            app.processEvents()
+            time.sleep(0.005)
+        app.processEvents()
+        window._run_or_cancel()
+        self.assertIn("Deteniendo", window.run_button.text())
+        self.assertFalse(window.run_button.isEnabled())
+
+        t_stop = time.time() + 10
+        while window.controller.is_running and time.time() < t_stop:
+            app.processEvents()
+            time.sleep(0.02)
+        app.processEvents()
+        self.assertFalse(window.controller.is_running)
+        self.assertTrue(window.run_button.isEnabled())
+        self.assertIn("Ejecutar", window.run_button.text())
+
+        window.controller.dirty = False
+        window.close()
+
+    def test_canvas_toolbar_icons_and_grid_toggle(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication, QToolButton
+
+        from src.workbench.view.main_window import MainWindow
+
+        app = QApplication.instance() or QApplication([])
+        window = MainWindow()
+        window.show()
+        app.processEvents()
+
+        buttons = window.canvas_toolbar.findChildren(QToolButton)
+        self.assertGreaterEqual(len(buttons), 6)
+        for btn in buttons:
+            self.assertFalse(btn.icon().isNull(), f"Missing icon on {btn.text() or btn.toolTip()}")
+
+        node = window.scene.nodes["qml"]
+        self.assertTrue(window.snap_button.isChecked())
+        self.assertTrue(window.scene.snap)
+        node.setPos(10, 10)
+        self.assertEqual((node.x(), node.y()), (0.0, 0.0))
+
+        window.snap_button.setChecked(False)
+        window._toggle_snap()
+        app.processEvents()
+        self.assertFalse(window.scene.snap)
+        node.setPos(10, 10)
+        self.assertEqual((node.x(), node.y()), (10.0, 10.0))
+
+        window.apply_theme("light")
+        window.apply_theme("dark")
+        app.processEvents()
+        for btn in buttons:
+            self.assertFalse(btn.icon().isNull())
+
+        window.controller.dirty = False
+        window.close()
+
+    def test_multiple_projects_open_switch_save_and_close(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+
+        from src.workbench.view.main_window import MainWindow
+
+        app = QApplication.instance() or QApplication([])
+        window = MainWindow()
+        window.show()
+        app.processEvents()
+        self.assertEqual(window.project_tabs.count(), 1)
+
+        empty_sess = window.open_empty_project("Segundo")
+        tpl_sess = window.open_template("clasificacion-qml")
+        app.processEvents()
+        self.assertEqual(window.project_tabs.count(), 3)
+        self.assertIs(window.controller, tpl_sess.controller)
+        self.assertEqual(len(window.scene.nodes), 4)
+
+        window.project_tabs.setCurrentIndex(1)
+        app.processEvents()
+        self.assertIs(window.controller, empty_sess.controller)
+        self.assertIs(window.settings.controller, empty_sess.controller)
+        self.assertEqual(len(window.scene.nodes), 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "segundo"
+            saved = window.controller.save(path)
+            self.assertEqual(saved.suffix, ".qmlflow")
+            self.assertTrue(window.close_project(force=True))
+            self.assertEqual(window.project_tabs.count(), 2)
+
+            reopened = window.open_project(saved)
+            app.processEvents()
+            self.assertEqual(window.project_tabs.count(), 3)
+            self.assertIs(window.controller, reopened.controller)
+
+            reused = window.open_project(saved)
+            app.processEvents()
+            self.assertEqual(window.project_tabs.count(), 3)
+            self.assertIs(reused, reopened)
+
+        self.assertTrue(window.close_all_projects(force=True))
+        app.processEvents()
+        self.assertEqual(window.project_tabs.count(), 0)
+        self.assertIsNone(window.controller)
+        self.assertIs(window._canvas_stack.currentWidget(), window._empty_workspace)
+        self.assertFalse(window.save_button.isEnabled())
+        self.assertFalse(window.run_button.isEnabled())
+
+        window.open_template("clasificacion-qml")
+        app.processEvents()
+        self.assertEqual(window.project_tabs.count(), 1)
+        self.assertTrue(window.save_button.isEnabled())
+        self.assertTrue(window.run_button.isEnabled())
+
+        self.assertTrue(window.close_all_projects(force=True))
+        window.close()
+
+    def test_project_tabs_keep_stable_sizes_and_start_page_fills_workspace(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtGui import QFont, QFontMetrics
+        from PySide6.QtWidgets import QApplication, QTabBar
+
+        from src.workbench.view.main_window import MainWindow, ProjectTabBar
+
+        app = QApplication.instance() or QApplication([])
+        window = MainWindow()
+        window.show()
+        app.processEvents()
+        tabs = window.project_tabs
+
+        def widths():
+            app.processEvents()
+            return [tabs.tabRect(i).width() for i in range(tabs.count())]
+
+        first = widths()[0]
+        window.open_empty_project("Proyecto con un nombre bastante largo")
+        window.open_template("clasificacion-qml")
+        sizes = widths()
+        # Same title -> same width, whichever tab is selected; never wider than the cap.
+        self.assertEqual(sizes[0], first)
+        self.assertEqual(sizes[2], first)
+        tabs.setCurrentIndex(0)
+        self.assertEqual(widths(), sizes)
+        self.assertTrue(all(ProjectTabBar.MIN_WIDTH <= w <= ProjectTabBar.MAX_WIDTH for w in sizes))
+        self.assertTrue(all(tabs.tabRect(i).height() == ProjectTabBar.HEIGHT for i in range(tabs.count())))
+
+        # Widths come from the bold (selected) font, so selecting a tab never elides it.
+        bold = QFont(tabs.font())
+        bold.setWeight(QFont.DemiBold)
+        text_width = QFontMetrics(bold).horizontalAdvance(tabs.tabText(0))
+        expected = text_width + ProjectTabBar.TEXT_PADDING + ProjectTabBar.CLOSE_SPACE
+        self.assertEqual(first, max(ProjectTabBar.MIN_WIDTH, min(ProjectTabBar.MAX_WIDTH, expected)))
+
+        # Closing the middle tab keeps the others' widths; the close button closes its own tab.
+        for session in window._sessions:
+            session.controller.dirty = False
+        window.close_project(1, force=True)
+        self.assertEqual(widths(), [sizes[0], sizes[2]])
+        tabs.tabButton(0, QTabBar.RightSide).click()
+        app.processEvents()
+        self.assertEqual(tabs.count(), 1)
+
+        # No project: the tab bar hides (the «+» stays at the left) and the start
+        # page takes the centre column without toolbar or result panels.
+        self.assertTrue(window.close_all_projects(force=True))
+        app.processEvents()
+        self.assertFalse(tabs.isVisible())
+        self.assertTrue(window.new_tab_button.isVisible())
+        self.assertIs(window._canvas_stack.currentWidget(), window._empty_workspace)
+        self.assertFalse(window.canvas_toolbar.isVisible())
+        self.assertFalse(window.bottom.isVisible())
+        self.assertEqual(set(window.start_cards), {"template", "blank", "open"})
+
+        # The start page opens a template; the «Ver» choices come back.
+        window.panel_actions["chart"].setChecked(False)
+        window.start_cards["template"].click()
+        app.processEvents()
+        self.assertEqual(tabs.count(), 1)
+        self.assertTrue(tabs.isVisible())
+        self.assertTrue(window.canvas_toolbar.isVisible())
+        self.assertTrue(window.bottom.isVisible())
+        self.assertFalse(window.chart_panel.isVisible())
+        window.panel_actions["chart"].setChecked(True)
+
+        window.apply_theme("light")
+        window.apply_theme("dark")
+
+        # The window (and taskbar) use the Workbench logo, not Qt's generic icon.
+        from src.workbench.view.icons import APP_ICON_SIZES, app_icon
+
+        icon = window.windowIcon()
+        self.assertFalse(icon.isNull())
+        self.assertEqual(len(app_icon().availableSizes()), len(APP_ICON_SIZES))
+        self.assertEqual(icon.pixmap(32, 32).toImage().pixelColor(16, 3).name(), "#181b21")
+
         window.controller.dirty = False
         window.close()
 

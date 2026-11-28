@@ -6,11 +6,12 @@ import json
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
+import numpy as np
 from PySide6.QtCore import QMimeData, Qt, Signal
 from PySide6.QtGui import QDrag
-from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                               QPlainTextEdit, QStackedWidget, QTableWidget, QTableWidgetItem, QToolButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                               QPlainTextEdit, QScrollArea, QSizePolicy, QStackedWidget, QTableWidget,
+                               QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from ..controller import WorkflowController
 from ..model.data import EvaluationReport
@@ -21,6 +22,22 @@ NODE_MIME = "application/x-qml-workbench-node"
 SPLIT_LABELS = {"train": "Entrenamiento", "validation": "Validación", "test": "Test"}
 METRIC_LABELS = {"accuracy": "Accuracy", "balanced_accuracy": "Accuracy balanceada", "precision": "Precisión",
                  "recall": "Recall", "f1": "F1", "mse": "MSE", "support": "Muestras"}
+
+
+def _tight_layout(figure: Figure) -> None:
+    """``tight_layout`` that tolerates a hidden (zero-sized) canvas.
+
+    The results area is hidden while no project is open; matplotlib then sees a
+    degenerate figure and ``tight_layout`` raises ``LinAlgError``. The layout is
+    recomputed on the next draw once the panel has a real size.
+    """
+    width, height = figure.get_size_inches()
+    if width <= 0.05 or height <= 0.05:
+        return
+    try:
+        figure.tight_layout(pad=1.2)
+    except (ValueError, np.linalg.LinAlgError):
+        pass
 
 
 def fmt(value) -> str:
@@ -36,12 +53,14 @@ class PanelHeader(QWidget):
         super().__init__(parent)
         self.setObjectName("PanelHeader")
         self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setFixedHeight(40)
+        self.setFixedHeight(38)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 0, 4, 0)
+        layout.setContentsMargins(12, 0, 8, 0)
+        layout.setSpacing(6)
         if choices:
             self.selector = QComboBox()
             self.selector.addItems(choices)
+            self.selector.setCursor(Qt.PointingHandCursor)
             layout.addWidget(self.selector)
         else:
             self.selector = None
@@ -53,25 +72,26 @@ class PanelHeader(QWidget):
         button = QToolButton()
         button.setText(text)
         button.setToolTip(tooltip)
+        button.setCursor(Qt.PointingHandCursor)
         button.clicked.connect(callback)
         self._tools.addWidget(button)
         return button
 
 
 class Tile(QToolButton):
-    """Coloured operation tile; drag it onto the canvas or double-click it."""
+    """Coloured operation badge; drag it onto the canvas or double-click it."""
 
     def __init__(self, entry: dict, parent=None):
         super().__init__(parent)
         self.type_id = entry["type_id"]
         self.setObjectName("Tile")
         self.setText(node_code(self.type_id))
-        self.setFixedSize(48, 40)
+        self.setFixedSize(40, 34)
         self.setToolTip(f"<b>{entry['title']}</b><br>{entry['description']}")
         color = CATEGORY_COLORS.get(entry["category"])
         if color is not None:
-            self.setStyleSheet(f"QToolButton#Tile {{ background: {color.name()}; border-radius: 4px; }}"
-                               f"QToolButton#Tile:hover {{ background: {color.lighter(115).name()}; border-radius: 4px; }}")
+            self.setStyleSheet(f"QToolButton#Tile {{ background: {color.name()}; border-radius: 7px; }}"
+                               f"QToolButton#Tile:hover {{ background: {color.lighter(115).name()}; border-radius: 7px; }}")
         self._press = None
 
     def mousePressEvent(self, event) -> None:
@@ -92,69 +112,154 @@ class Tile(QToolButton):
         super().mouseMoveEvent(event)
 
 
+class NodePaletteCard(QFrame):
+    """Interactive node card in the left palette: drag or double-click anywhere on the card."""
+
+    double_clicked = Signal(str)
+
+    def __init__(self, entry: dict, parent=None):
+        super().__init__(parent)
+        self.type_id = entry["type_id"]
+        self.setObjectName("NodeCard")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setCursor(Qt.OpenHandCursor)
+        self.setToolTip(entry["description"])
+        self._press = None
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(8, 7, 8, 7)
+        layout.setSpacing(10)
+
+        self.tile = Tile(entry)
+        self.tile.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        layout.addWidget(self.tile, 0, Qt.AlignTop)
+
+        text_col = QVBoxLayout()
+        text_col.setContentsMargins(0, 0, 0, 0)
+        text_col.setSpacing(2)
+        title = QLabel(entry["title"])
+        title.setObjectName("NodeCardTitle")
+        title.setWordWrap(True)
+        title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        title.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        desc = QLabel(_short(entry["description"], limit=54))
+        desc.setObjectName("NodeCardDesc")
+        desc.setWordWrap(True)
+        desc.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        desc.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        text_col.addWidget(title)
+        text_col.addWidget(desc)
+        layout.addLayout(text_col, 1)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            self._press = event.position()
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._press is not None and (event.position() - self._press).manhattanLength() > 6:
+            mime = QMimeData()
+            mime.setData(NODE_MIME, self.type_id.encode("utf-8"))
+            drag = QDrag(self)
+            drag.setMimeData(mime)
+            drag.setPixmap(self.grab())
+            self._press = None
+            drag.exec(Qt.CopyAction)
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        self.double_clicked.emit(self.type_id)
+
+
 class OperationsPanel(QWidget):
-    """Equivalent of the composer's «Operations»: node tiles grouped by category."""
+    """Equivalent of the composer's «Operations»: node cards grouped by category."""
 
     add_requested = Signal(str)
 
-    def __init__(self, controller: WorkflowController, parent=None):
+    def __init__(self, controller: WorkflowController | None = None, parent=None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         header = PanelHeader("Nodos")
+
+        self.search_box = QWidget()
+        search_layout = QHBoxLayout(self.search_box)
+        search_layout.setContentsMargins(10, 8, 10, 4)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Buscar nodo…")
-        self.search.setVisible(False)
+        self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._filter)
-        header.add_tool("Buscar", "Buscar un nodo", lambda: (self.search.setVisible(not self.search.isVisible()),
-                                                 self.search.setFocus()))
+        search_layout.addWidget(self.search)
+        self.search_box.setVisible(False)
+
+        header.add_tool("Buscar", "Buscar un nodo", self._toggle_search)
         layout.addWidget(header)
-        layout.addWidget(self.search)
+        layout.addWidget(self.search_box)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         body = QWidget()
-        self.grid = QGridLayout(body)
-        self.grid.setContentsMargins(12, 6, 12, 12)
-        self.grid.setHorizontalSpacing(6)
-        self.grid.setVerticalSpacing(6)
-        self.tiles: list[tuple[Tile, dict, QLabel]] = []
-        row = 0
+        body.setMinimumWidth(0)
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(10, 6, 10, 10)
+        body_layout.setSpacing(4)
+
+        self.tiles: list[tuple[Tile, dict, NodePaletteCard]] = []
+        self._category_groups: list[tuple[QLabel, list[NodePaletteCard]]] = []
+
         categories: dict[str, list[dict]] = {}
-        for entry in controller.palette():
+        palette_entries = controller.palette() if controller is not None else WorkflowController.palette()
+        for entry in palette_entries:
             categories.setdefault(entry["category"], []).append(entry)
         for category, entries in categories.items():
-            label = QLabel(category)
+            label = QLabel(category.upper())
             label.setObjectName("CategoryLabel")
-            self.grid.addWidget(label, row, 0, 1, 4)
-            row += 1
+            label.setContentsMargins(4, 4, 4, 2)
+            body_layout.addWidget(label)
+            cards: list[NodePaletteCard] = []
             for entry in entries:
-                tile = Tile(entry)
-                tile.mouseDoubleClickEvent = lambda event, t=entry["type_id"]: self.add_requested.emit(t)
-                name = QLabel(f"<b>{entry['title']}</b><br><span style='font-size:8pt'>"
-                              f"{_short(entry['description'])}</span>")
-                name.setWordWrap(True)
-                name.setToolTip(entry["description"])
-                self.grid.addWidget(tile, row, 0, Qt.AlignTop)
-                self.grid.addWidget(name, row, 1, 1, 3)
-                self.tiles.append((tile, entry, name))
-                row += 1
-        self.grid.setRowStretch(row, 1)
-        self.grid.setColumnStretch(1, 1)
-        layout.addWidget(body, 1)
+                card = NodePaletteCard(entry)
+                card.double_clicked.connect(self.add_requested.emit)
+                body_layout.addWidget(card)
+                self.tiles.append((card.tile, entry, card))
+                cards.append(card)
+            self._category_groups.append((label, cards))
+        body_layout.addStretch(1)
+        scroll.setWidget(body)
+        layout.addWidget(scroll, 1)
+
+        divider = QFrame()
+        divider.setObjectName("HDivider")
+        divider.setFrameShape(QFrame.NoFrame)
+        layout.addWidget(divider)
+
         hint = QLabel("Arrastra una ficha al lienzo o haz doble clic.")
-        hint.setObjectName("CategoryLabel")
+        hint.setObjectName("PaletteHint")
         hint.setWordWrap(True)
-        hint.setContentsMargins(12, 0, 12, 10)
+        hint.setContentsMargins(12, 8, 12, 10)
         layout.addWidget(hint)
 
+    def _toggle_search(self) -> None:
+        visible = not self.search_box.isVisible()
+        self.search_box.setVisible(visible)
+        if visible:
+            self.search.setFocus()
+        else:
+            self.search.clear()
+
     def _filter(self, text: str) -> None:
-        text = text.lower().strip()
-        for tile, entry, name in self.tiles:
-            visible = not text or text in entry["title"].lower() or text in entry["description"].lower()
-            tile.setVisible(visible)
-            name.setVisible(visible)
+        query = text.lower().strip()
+        for _tile, entry, card in self.tiles:
+            visible = not query or query in entry["title"].lower() or query in entry["description"].lower()
+            card.setVisible(visible)
+        for label, cards in self._category_groups:
+            label.setVisible(any(not card.isHidden() for card in cards))
 
 
-def _short(text: str, limit: int = 70) -> str:
+def _short(text: str, limit: int = 54) -> str:
     first = text.split(". ")[0].rstrip(".")
     return first if len(first) <= limit else first[: limit - 1].rstrip() + "…"
 
@@ -205,12 +310,16 @@ class ChartPanel(_ClearableMixin, QWidget):
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.table = QTableWidget()
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(30)
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.stack.addWidget(self.canvas)
         self.stack.addWidget(self.table)
         self.header.selector.currentIndexChanged.connect(self.stack.setCurrentIndex)
-        self.header.add_tool("Limpiar", "Limpiar métricas y gráficas (también con clic derecho)", lambda: self.clear_requested.emit())
+        self.header.add_tool("Limpiar", "Limpiar métricas y gráficas (también con clic derecho)",
+                             lambda: self.clear_requested.emit())
         self._install_context_menu(self.canvas, self.table)
         self.report: EvaluationReport | None = None
         self.show_report(None)
@@ -225,31 +334,31 @@ class ChartPanel(_ClearableMixin, QWidget):
         self.figure.clear()
         self.figure.set_facecolor(t.background)
         ax = self.figure.add_subplot(1, 1, 1)
-        _style_axes(ax, t)
+        _style_axes(ax, t, empty=self.report is None)
         if self.report is None:
             ax.text(0.5, 0.5, "Ejecuta el flujo para ver resultados", ha="center", va="center",
-                    color=t.text_secondary, transform=ax.transAxes)
+                    fontsize=9.5, color=t.text_muted, transform=ax.transAxes)
             ax.set_xticks([])
             ax.set_yticks([])
         else:
             splits = list(self.report.metrics)
             series = [("Modelo QML", [self.report.metrics[s]["accuracy"] for s in splits], "#B388FF")]
-            colors = ["#9AA3AF", "#FFB74D", "#81C784"]
+            colors = ["#98A2B3", "#FFB74D", "#81C784"]
             for (name, values), color in zip(self.report.baselines.items(), colors):
                 series.append((name, [values[s] for s in splits], color))
-            width = 0.8 / len(series)
+            width = 0.78 / len(series)
             for i, (name, values, color) in enumerate(series):
                 xs = [j + (i - (len(series) - 1) / 2) * width for j in range(len(splits))]
-                ax.bar(xs, values, width * 0.92, label=name, color=color)
+                ax.bar(xs, values, width * 0.9, label=name, color=color, edgecolor="none")
             ax.set_xticks(range(len(splits)))
             ax.set_xticklabels([SPLIT_LABELS.get(s, s) for s in splits])
-            ax.set_ylim(0, 1.05)
+            ax.set_ylim(0, 1.06)
             ax.set_ylabel("Accuracy")
-            legend = ax.legend(frameon=False, fontsize=8, loc="lower center", bbox_to_anchor=(0.5, 1.0),
+            legend = ax.legend(frameon=False, fontsize=8, loc="lower center", bbox_to_anchor=(0.5, 1.01),
                                ncol=len(series))
             for text in legend.get_texts():
                 text.set_color(t.text)
-        self.figure.tight_layout()
+        _tight_layout(self.figure)
         self.canvas.draw_idle()
 
     def _fill_table(self) -> None:
@@ -288,16 +397,21 @@ class DetailPanel(_ClearableMixin, QWidget):
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.confusion = QTableWidget()
         self.confusion.verticalHeader().setVisible(False)
+        self.confusion.verticalHeader().setDefaultSectionSize(30)
+        self.confusion.setAlternatingRowColors(True)
+        self.confusion.setShowGrid(True)
         self.confusion.setEditTriggers(QTableWidget.NoEditTriggers)
         self.confusion.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(5000)
         self.log.setFont(mono_font(9))
+        self.log.setViewportMargins(8, 6, 8, 6)
         for widget in (self.canvas, self.confusion, self.log):
             self.stack.addWidget(widget)
         self.header.selector.currentIndexChanged.connect(self.stack.setCurrentIndex)
-        self.header.add_tool("Limpiar", "Limpiar métricas y gráficas (también con clic derecho)", lambda: self.clear_requested.emit())
+        self.header.add_tool("Limpiar", "Limpiar métricas y gráficas (también con clic derecho)",
+                             lambda: self.clear_requested.emit())
         self._install_context_menu(self.canvas, self.confusion, self.log)
         self.report: EvaluationReport | None = None
         self.show_report(None)
@@ -313,10 +427,10 @@ class DetailPanel(_ClearableMixin, QWidget):
         self.figure.clear()
         self.figure.set_facecolor(t.background)
         ax = self.figure.add_subplot(1, 1, 1)
-        _style_axes(ax, t)
+        _style_axes(ax, t, empty=report is None)
         if report is None:
-            ax.text(0.5, 0.5, "Sin resultados todavía", ha="center", va="center", color=t.text_secondary,
-                    transform=ax.transAxes)
+            ax.text(0.5, 0.5, "Sin resultados todavía", ha="center", va="center", fontsize=9.5,
+                    color=t.text_muted, transform=ax.transAxes)
             ax.set_xticks([])
             ax.set_yticks([])
         else:
@@ -333,7 +447,7 @@ class DetailPanel(_ClearableMixin, QWidget):
             legend = ax.legend(frameon=False, fontsize=8)
             for text in legend.get_texts():
                 text.set_color(t.text)
-        self.figure.tight_layout()
+        _tight_layout(self.figure)
         self.canvas.draw_idle()
         self.confusion.clear()
         if report is None:
@@ -356,19 +470,28 @@ class FlowSourcePanel(QPlainTextEdit):
         self.setReadOnly(True)
         self.setFont(mono_font(9))
         self.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.setViewportMargins(8, 8, 8, 8)
 
     def show_workflow(self, workflow) -> None:
+        if workflow is None:
+            self.setPlainText("")
+            return
         self.setPlainText(json.dumps(workflow.to_dict(), indent=2, ensure_ascii=False))
 
 
-def _style_axes(ax, t) -> None:
+def _style_axes(ax, t, *, empty: bool = False) -> None:
     ax.set_facecolor(t.background)
     for spine in ax.spines.values():
         spine.set_color(t.border)
+    if empty:
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+        ax.grid(False)
+        return
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.tick_params(colors=t.text_secondary, labelsize=8)
     ax.yaxis.label.set_color(t.text_secondary)
     ax.xaxis.label.set_color(t.text_secondary)
-    ax.grid(axis="y", color=t.border, alpha=0.5, linewidth=0.6)
+    ax.grid(axis="y", color=t.border, alpha=0.4, linewidth=0.6)
     ax.set_axisbelow(True)

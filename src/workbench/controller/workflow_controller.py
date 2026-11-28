@@ -14,17 +14,24 @@ Events (name, payload):
 * ``node_progress``: ``node_id``, ``fraction``, ``message``.
 * ``log``: ``node_id`` (or None), ``message``.
 * ``run_started`` / ``run_finished``: ``states`` on finish.
+* ``run_cancelling``: a cancellation was requested and the run is stopping.
 * ``dirty``: unsaved-changes flag (``dirty``).
+
+Background work (runs and runtime estimates) is always started here, never in
+the view; results come back through ``dispatcher``. The set of open projects
+is managed by :class:`~.workspace_controller.WorkspaceController`.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 import threading
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 from ..model import (Engine, EngineListener, ParameterError, Workflow, WorkflowError, get_node_type,
                      list_templates, load_template, node_types)
+from ..model.algorithms import get_algorithm
+from ..model.nodes.dataset import estimate_dataset_size
 
 Observer = Callable[[str, dict[str, Any]], None]
 
@@ -37,6 +44,7 @@ class WorkflowController:
         self.dispatcher = dispatcher or (lambda fn: fn())
         self._observers: list[Observer] = []
         self._thread: threading.Thread | None = None
+        self._cancelling = False
         self.path: Path | None = None
         self.dirty = False
         self.workflow = workflow or Workflow()
@@ -104,9 +112,21 @@ class WorkflowController:
     def is_running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
+    @property
+    def is_cancelling(self) -> bool:
+        return self._cancelling and self.is_running
+
     # ------------------------------------------------------------------ project commands
-    def new_project(self) -> None:
-        self._replace_workflow(Workflow(), None)
+    def new_project(self, name: str | None = None) -> None:
+        workflow = Workflow()
+        if name and name.strip():
+            workflow.name = name.strip()
+        self._replace_workflow(workflow, None)
+
+    @property
+    def display_name(self) -> str:
+        """Name shown for the project: the file name once saved, else the workflow name."""
+        return self.path.stem if self.path else self.workflow.name
 
     def new_from_template(self, template_id: str) -> None:
         self._replace_workflow(load_template(template_id), None)
@@ -178,6 +198,8 @@ class WorkflowController:
     def run(self, targets: list[str] | None = None) -> None:
         if self.is_running:
             return
+        self.engine.prepare_run()
+        self._cancelling = False
         listener = EngineListener(
             node_started=lambda node_id: self._emit("node_state", node_id=node_id, state="running", error=None),
             node_progress=lambda node_id, fraction, message: self._emit(
@@ -189,12 +211,15 @@ class WorkflowController:
 
         def work():
             self._emit("run_started")
+            states: dict[str, str] = {}
             try:
-                states = self.engine.run(self.workflow, targets, listener)
+                states = self.engine.run(self.workflow, targets, listener, clear_cancel=False)
             except WorkflowError as exc:
                 self._emit("log", node_id=None, message=f"Error: {exc}")
                 states = {}
-            self._emit("run_finished", states=states)
+            finally:
+                self._cancelling = False
+                self._emit("run_finished", states=states)
 
         if self.run_in_background:
             self._thread = threading.Thread(target=work, name="workbench-run", daemon=True)
@@ -205,6 +230,9 @@ class WorkflowController:
     def cancel(self) -> None:
         if self.is_running:
             self.engine.cancel()
+            if not self._cancelling:
+                self._cancelling = True
+                self._emit("run_cancelling")
 
     def wait(self, timeout: float | None = None) -> None:
         if self._thread is not None:
@@ -213,3 +241,83 @@ class WorkflowController:
     def node_description(self, node_id: str) -> str:
         node = self.workflow.nodes[node_id]
         return get_node_type(node.type_id).description
+
+    def report(self, node_id: str):
+        """The evaluation report a node produced in the last run, or None."""
+        return (self.outputs(node_id) or {}).get("report")
+
+    def final_report(self, states: Mapping[str, str]):
+        """Report of the last finished node that presents the workflow's final report."""
+        report = None
+        for node_id, state in states.items():
+            node = self.workflow.nodes.get(node_id)
+            if state == "done" and node is not None and node.node_type.produces_final_report:
+                report = self.report(node_id) or report
+        return report
+
+    # ------------------------------------------------------------------ runtime estimate
+    def supports_estimate(self, node_id: str | None) -> bool:
+        node = self.workflow.nodes.get(node_id) if node_id is not None else None
+        return node is not None and node.node_type.supports_runtime_estimate
+
+    def estimate_node_async(
+        self,
+        node_id: str,
+        params: Mapping[str, Any] | None,
+        callback: Callable[[dict[str, Any] | None], None],
+        *,
+        force_recalibrate: bool = False,
+    ) -> None:
+        """Estimate in a background thread; ``callback`` gets the result through ``dispatcher``.
+
+        The estimate runs a short calibration micro-benchmark, so it must not block
+        the interface. Errors are returned as ``{"status": "error", "message": ...}``.
+        """
+        def work():
+            try:
+                result = self.estimate_node(node_id, params, force_recalibrate=force_recalibrate)
+            except Exception as exc:  # noqa: BLE001 - reported to the view, never raised in a thread
+                result = {"status": "error", "message": str(exc)}
+            self.dispatcher(lambda: callback(result))
+
+        if self.run_in_background:
+            threading.Thread(target=work, name="workbench-estimate", daemon=True).start()
+        else:
+            work()
+
+    def estimate_node(
+        self,
+        node_id: str,
+        params: Mapping[str, Any] | None = None,
+        *,
+        force_recalibrate: bool = False,
+    ) -> dict[str, Any] | None:
+        """Estimate simulation and hardware runtime for a node without running it (blocking)."""
+        if not self.supports_estimate(node_id):
+            return None
+        node = self.workflow.nodes[node_id]
+        data_link = next((l for l in self.workflow.incoming(node_id) if l.target_port == "data"), None)
+        if data_link is None:
+            return {"status": "missing_dataset", "message": "Conecta un nodo Dataset para estimar el tiempo."}
+        source_node = self.workflow.nodes[data_link.source_node]
+        ds_info = estimate_dataset_size(source_node.params)
+        if ds_info is None:
+            return {"status": "missing_dataset", "message": "Indica un archivo CSV válido en el nodo Dataset."}
+        n_samples, dataset_name = ds_info
+        effective = dict(params) if params is not None else dict(node.params)
+        try:
+            validated = node.node_type.validate_parameters(effective)
+        except ParameterError as exc:
+            return {"status": "invalid_params", "message": str(exc)}
+        algorithm = get_algorithm(validated["algorithm"])
+        estimate = algorithm.estimate_runtime(
+            n_samples, validated, force_recalibrate=force_recalibrate
+        )
+        if estimate is None:
+            return None
+        return {
+            "status": "ok",
+            "estimate": estimate,
+            "dataset_name": dataset_name,
+            "n_samples": n_samples,
+        }

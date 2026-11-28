@@ -9,13 +9,21 @@ The ``v1-param-pool`` and ``qibo`` architectures come from
 
 from __future__ import annotations
 
+import time
 from typing import Any, Mapping
 
 import numpy as np
 
 from src.fast_qcnn import FastQCNNConfig
-from src.qcnn_engine import initialize_weights
 from src.qcnn_architectures import build_ansatz, initialize_ansatz_weights
+from src.qcnn_engine import initialize_weights
+from src.runtime_estimation import (
+    RuntimeEstimate,
+    WorkloadSpec,
+    estimate_runtime as compute_runtime_estimate,
+    format_count,
+    format_duration,
+)
 from src.variational_training import (
     AnsatzEvaluator,
     FastEvaluator,
@@ -100,6 +108,40 @@ class VariationalQCNN(QMLAlgorithm):
             IntParam("execution_seed", "Semilla de ejecución", 101, minimum=0, group="Semillas"),
         ]
 
+    def _workload_spec(self, n_samples: int, params: Mapping[str, Any]) -> WorkloadSpec:
+        n_train = round(n_samples * int(params.get("train_percent", 70)) / 100)
+        n_validation = round(n_samples * int(params.get("validation_percent", 15)) / 100)
+        n_test = max(1, n_samples - n_train - n_validation)
+        execution = params.get("execution", "exact")
+        shots = int(params["shots"]) if execution in ("shots", "noisy") else None
+        noise = float(params.get("noise", 0.001)) if execution == "noisy" else 0.0
+        readout = float(params.get("readout_error", 0.02)) if execution == "noisy" else 0.0
+        return WorkloadSpec(
+            architecture=params.get("architecture", "v1"),
+            n_qubits=4,
+            encoding=params.get("encoding", "angle"),
+            optimizer=params.get("optimizer", "adam"),
+            max_steps=int(params.get("max_steps", 100)),
+            n_train=max(1, n_train),
+            n_validation=max(1, n_validation),
+            n_test=n_test,
+            execution=execution,
+            shots=shots,
+            noise=noise,
+            readout_error=readout,
+            patience=params.get("patience"),
+            evaluate_train_every=1,
+            sequential_grid_points=int(params.get("sequential_grid_points", 2048)),
+        )
+
+    def estimate_runtime(
+        self, n_samples: int, params: Mapping[str, Any], *, force_recalibrate: bool = False
+    ) -> RuntimeEstimate:
+        return compute_runtime_estimate(
+            self._workload_spec(n_samples, params),
+            force_recalibrate=force_recalibrate,
+        )
+
     def fit(self, splits: Splits, params: Mapping[str, Any], context: RunContext) -> FitOutcome:
         optimizer = params["optimizer"]
         execution = params["execution"]
@@ -131,13 +173,55 @@ class VariationalQCNN(QMLAlgorithm):
                                                 low=-params["init_scale"], high=params["init_scale"])
         rng = np.random.default_rng(np.random.SeedSequence([params["execution_seed"], params["init_seed"]]))
 
+        sizes = splits.sizes()
+        total_samples = sum(sizes.values())
+        est = compute_runtime_estimate(
+            WorkloadSpec(
+                architecture=architecture,
+                n_qubits=4,
+                encoding=params["encoding"],
+                optimizer=optimizer,
+                max_steps=config.max_steps,
+                n_train=sizes["train"],
+                n_validation=sizes["validation"],
+                n_test=sizes["test"],
+                execution=execution,
+                shots=shots,
+                noise=noise,
+                readout_error=readout,
+                patience=config.patience,
+                evaluate_train_every=config.evaluate_train_every,
+                sequential_grid_points=config.sequential_grid_points,
+            )
+        )
+        fit_start = time.perf_counter()
+
         def callback(record: dict[str, Any]) -> bool:
-            context.progress(record["step"] / config.max_steps,
-                             f"paso {record['step']}/{config.max_steps} · pérdida val. {record['validation_loss']:.4f}")
+            step = record["step"]
+            eta_text = ""
+            if 0 < step < config.max_steps:
+                elapsed = time.perf_counter() - fit_start
+                eta = (elapsed / step) * (config.max_steps - step)
+                if eta >= 0.5:
+                    eta_text = f" · ~{format_duration(eta)}"
+            context.progress(
+                step / config.max_steps,
+                f"paso {step}/{config.max_steps}{eta_text} · pérdida val. {record['validation_loss']:.4f}",
+            )
             return not context.is_cancelled
 
-        result = train_variational_qcnn(splits.train_x, splits.train_y, splits.validation_x, splits.validation_y,
-                                        initial, evaluator, config, rng, callback=callback)
+        result = train_variational_qcnn(
+            splits.train_x,
+            splits.train_y,
+            splits.validation_x,
+            splits.validation_y,
+            initial,
+            evaluator,
+            config,
+            rng,
+            callback=callback,
+            should_cancel=lambda: context.is_cancelled,
+        )
         if result.stop_reason == "cancelled":
             raise Cancelled()
 
@@ -155,6 +239,12 @@ class VariationalQCNN(QMLAlgorithm):
             "optimization_circuits": r["optimization_circuits"],
         } for r in result.history]
         notes = [ARCHITECTURE_NOTES[architecture]]
+        total_circuits = result.optimization_circuits + result.evaluation_circuits
+        context.log(
+            f"Tiempo real: {format_duration(result.elapsed_seconds)} "
+            f"(estimado: {format_duration(est.simulation.seconds)}) · "
+            f"{format_count(total_circuits)} circuitos ({total_samples} muestras)."
+        )
         return FitOutcome(
             predict=predict,
             history=history,
@@ -165,6 +255,8 @@ class VariationalQCNN(QMLAlgorithm):
                          "training_config": {k: v for k, v in vars(config).items()}},
             cost={"optimization_circuits": result.optimization_circuits,
                   "evaluation_circuits": result.evaluation_circuits,
-                  "elapsed_seconds": result.elapsed_seconds},
+                  "elapsed_seconds": result.elapsed_seconds,
+                  "estimated_seconds": est.simulation.seconds,
+                  "hardware_estimate": est.hardware.to_dict()},
             notes=notes,
         )

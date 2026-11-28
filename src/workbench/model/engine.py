@@ -96,14 +96,18 @@ class Engine:
         return any(self._is_incomplete(workflow, l.source_node) for l in workflow.incoming(node_id))
 
     # ------------------------------------------------------------------ execution
+    def prepare_run(self) -> None:
+        self._cancel.clear()
+
     def cancel(self) -> None:
         self._cancel.set()
 
     def run(self, workflow: Workflow, targets: list[str] | None = None,
-            listener: EngineListener | None = None) -> dict[str, str]:
+            listener: EngineListener | None = None, *, clear_cancel: bool = True) -> dict[str, str]:
         """Run ``targets`` (default: every node) and what they need. Returns final states."""
         listener = listener or EngineListener()
-        self._cancel.clear()
+        if clear_cancel:
+            self._cancel.clear()
         if targets is None:
             wanted = set(workflow.nodes)
         else:

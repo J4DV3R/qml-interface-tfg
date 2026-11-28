@@ -60,6 +60,7 @@ class ResultsNode(NodeType):
                    "(métricas, baselines, curvas, configuración y predicciones) y CSV con las métricas.")
     inputs = (PortSpec("report", EVALUATION_REPORT, "Informe"),)
     outputs = ()
+    produces_final_report = True
 
     def parameter_schema(self, values: Mapping[str, Any] | None = None) -> list[Param]:
         return [

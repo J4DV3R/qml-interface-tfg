@@ -22,6 +22,7 @@ class QMLNode(NodeType):
                    "algoritmo elegido. El checkpoint se elige con validation; test se predice una sola vez.")
     inputs = (PortSpec("data", DATASET, "Datos"),)
     outputs = (PortSpec("result", TRAINING_RESULT, "Resultado"),)
+    supports_runtime_estimate = True
 
     def parameter_schema(self, values: Mapping[str, Any] | None = None) -> list[Param]:
         values = values or {}
@@ -65,6 +66,7 @@ class QMLNode(NodeType):
         # Test first (once), then validation and train: matches the benchmark's random stream.
         predictions = {}
         for split in ("test", "validation", "train"):
+            context.check_cancelled()
             x, _ = splits.get(split)
             predictions[split] = np.asarray(outcome.predict(x), dtype=float)
         context.progress(1.0, "entrenamiento terminado")

@@ -61,6 +61,31 @@ def load_csv(path: str, label_column: str, delimiter: str) -> Dataset:
                    {"source": str(file), "label_column": label_column})
 
 
+def estimate_dataset_size(params: Mapping[str, Any]) -> tuple[int, str] | None:
+    """Return ``(n_samples, display_name)`` without loading full arrays when possible."""
+    source = params.get("source", "iris-binary")
+    if source == "iris-binary":
+        return 100, "Iris binario"
+    if source == "breast-cancer":
+        return 569, "Breast Cancer Wisconsin"
+    if source == "csv":
+        raw_path = str(params.get("csv_path") or "").strip()
+        if not raw_path:
+            return None
+        file = Path(raw_path)
+        if not file.is_file():
+            return None
+        try:
+            with file.open(newline="", encoding="utf-8-sig") as handle:
+                non_empty = sum(1 for line in handle if line.strip())
+        except OSError:
+            return None
+        if non_empty < 4:
+            return None
+        return non_empty - 1, file.stem
+    return None
+
+
 @register_node
 class DatasetNode(NodeType):
     type_id = "dataset"
