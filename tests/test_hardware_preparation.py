@@ -448,5 +448,78 @@ class DryRunTests(unittest.TestCase):
                 main([str(run), "--output", str(output)])
 
 
+class ArchitectureHardwarePathTests(unittest.TestCase):
+    """v1-param-pool and qibo along the same hardware path as v1."""
+
+    def test_two_qubit_rotations_decompose_exactly(self):
+        for name in ("RXX", "RYY", "RZZ"):
+            with self.subTest(gate=name):
+                logical = Circuit(2)
+                logical.add(getattr(gates, name)(0, 1, theta=0.7364))
+                result = transpile(logical, [(0, 1)], measured=(0, 1), layout={0: 0, 1: 1})
+                self.assertTrue(all(g.__class__.__name__ in NATIVE_GATES + ("M",) for g in result.circuit.queue))
+                self.assertTrue(equal_up_to_phase(unitary(result.circuit), unitary(logical)))
+
+    def test_every_architecture_keeps_its_readout_marginal_after_routing(self):
+        from src.qcnn_architectures import ARCHITECTURES, build_ansatz, build_qibo_circuit
+
+        rng = np.random.default_rng(11)
+        for architecture in ARCHITECTURES:
+            ansatz = build_ansatz(architecture, 4)
+            for encoding in ("angle", "phase"):
+                for topology, n in (("line", 5), ("ring", 5), ("star", 5)):
+                    with self.subTest(architecture=architecture, encoding=encoding, topology=topology):
+                        logical = build_qibo_circuit(ansatz, rng.uniform(-np.pi, np.pi, ansatz.weight_shape),
+                                                     rng.uniform(0, 1, 4), encoding)
+                        result = transpile(logical, topology_edges(topology, n), measured=(ansatz.readout_qubit,))
+                        bit = result.physical_qubits.index(result.measured_physical[0])
+                        np.testing.assert_allclose(measured_marginal(result.circuit, [bit]),
+                                                   measured_marginal(logical, [ansatz.readout_qubit]), atol=1e-10)
+
+    def test_cost_scenarios_count_each_architecture(self):
+        from src.qcnn_architectures import build_ansatz
+
+        v1 = default_scenarios(1000)
+        self.assertEqual([s.circuits for s in v1],
+                         [s.circuits for s in default_scenarios(1000, build_ansatz("v1", 4).weight_degrees)])
+        qibo = default_scenarios(1000, build_ansatz("qibo", 4).weight_degrees)
+        self.assertEqual([s.circuits for s in v1[:3]], [s.circuits for s in qibo[:3]])  # inference: same
+        self.assertGreater(qibo[3].circuits, v1[3].circuits)  # sequential training: more weights
+
+    def test_benchmark_architecture_run_feeds_hardware_inference(self):
+        from experiments.run_hardware_inference import main as infer
+        from experiments.run_variational_benchmark import run as benchmark
+        from src.variational_training import AnsatzEvaluator
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = benchmark(["--dataset", "iris", "--optimizers", "adam", "--init-seeds", "19",
+                             "--max-steps", "1", "--architecture", "qibo", "--output-dir", str(Path(tmp) / "b")])
+            manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["configuration"]["architecture"], "qibo")
+            run_path = out / manifest["runs"][0]
+            run = json.loads(run_path.read_text(encoding="utf-8"))
+            self.assertEqual(run["condition"]["architecture"], "qibo")
+            self.assertEqual(np.asarray(run["training"]["best_weights"]).shape, (2, 21))
+
+            result = infer([str(run_path), "--executor", "mock", "--topology", "line", "--device-qubits", "5",
+                            "--splits", "test", "--max-samples", "3", "--shots", "4000",
+                            "--output", str(Path(tmp) / "hw.json")])
+            self.assertEqual(result["architecture"]["architecture"], "qibo")
+            record = result["runs"][0]["splits"]["test"]
+            self.assertEqual(len(record["per_sample"]["target"]), 3)
+            # Noise-free mock: only shot noise separates raw from exact expectations.
+            self.assertLess(record["mean_abs_error_raw_vs_exact"], 0.06)
+            from experiments.run_variational_benchmark import load_partitions
+
+            weights = np.asarray(run["training"]["best_weights"])
+            test_x = load_partitions("iris", 42, 4)[0]["test"][0][:3]
+            expected = AnsatzEvaluator("qibo", 4, "angle").predict(weights, test_x, shots=None, rng=None)
+            np.testing.assert_allclose(record["per_sample"]["exact"], expected, atol=1e-12)
+
+            with self.assertRaises(SystemExit):
+                benchmark(["--dataset", "iris", "--optimizers", "adam", "--init-seeds", "19", "--max-steps", "1",
+                           "--architecture", "qibo", "--backend", "qibo", "--output-dir", str(Path(tmp) / "c")])
+
+
 if __name__ == "__main__":
     unittest.main()

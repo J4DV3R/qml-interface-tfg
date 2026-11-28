@@ -6,6 +6,9 @@ budget and estimated hours of the planned scenarios. Times come from the
 assumption-labelled models in ``src.hardware_cost.TIME_MODELS``.
 
     qml_env/Scripts/python.exe -B -m experiments.estimate_hardware_cost --output docs/bsc/cost-estimates.md --json docs/bsc/cost-estimates.json
+
+Other architectures: add ``--architecture v1-param-pool`` or ``--architecture qibo``
+(the training scenarios then count that architecture's parameter-shift circuits).
 """
 
 from __future__ import annotations
@@ -17,22 +20,28 @@ from pathlib import Path
 import numpy as np
 
 from src.hardware_cost import TIME_MODELS, default_scenarios
+from src.qcnn_architectures import ARCHITECTURES, build_ansatz, build_qibo_circuit
 from src.qcnn_engine import QCNNConfig, build_qcnn_circuit
 from src.transpilation import topology_edges, transpile
 
 TOPOLOGIES = (("full", 4), ("line", 5), ("ring", 5), ("star", 5), ("grid", 20), ("grid", 35))
 
 
-def circuit_table(seed: int = 0) -> list[dict]:
+def circuit_table(seed: int = 0, architecture: str = "v1") -> list[dict]:
     rng = np.random.default_rng(seed)
+    ansatz = build_ansatz(architecture, 4)
     rows = []
     for encoding in ("angle", "phase"):
         for topology, n in TOPOLOGIES:
             depths, stats = [], None
             for _ in range(20):  # generic weights/features: depth can vary with merged rotations
-                circuit = build_qcnn_circuit(rng.uniform(0, 1, 4), rng.uniform(-np.pi, np.pi, (2, 4)),
-                                             QCNNConfig(4, encoding=encoding))
-                result = transpile(circuit, topology_edges(topology, n))
+                features = rng.uniform(0, 1, 4)
+                weights = rng.uniform(-np.pi, np.pi, ansatz.weight_shape)
+                if architecture == "v1":  # historical builder: v1 figures are unchanged
+                    circuit = build_qcnn_circuit(features, weights, QCNNConfig(4, encoding=encoding))
+                else:
+                    circuit = build_qibo_circuit(ansatz, weights, features, encoding)
+                result = transpile(circuit, topology_edges(topology, n), measured=(ansatz.readout_qubit,))
                 depths.append(result.stats["native_depth"])
                 stats = result.stats
             rows.append({"encoding": encoding, "topology": f"{topology}-{n}", **stats,
@@ -43,17 +52,24 @@ def circuit_table(seed: int = 0) -> list[dict]:
 def main(argv: list[str] | None = None) -> dict:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--shots", type=int, default=1000)
+    parser.add_argument("--architecture", choices=ARCHITECTURES, default="v1",
+                        help="QCNN architecture (src/qcnn_architectures.py)")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--json", type=Path, required=True)
     args = parser.parse_args(argv)
 
-    circuits = circuit_table()
-    scenarios = [s.to_dict() for s in default_scenarios(args.shots)]
+    ansatz = build_ansatz(args.architecture, 4)
+    circuits = circuit_table(architecture=args.architecture)
+    degrees = None if args.architecture == "v1" else ansatz.weight_degrees
+    scenarios = [s.to_dict() for s in default_scenarios(args.shots, weight_degrees=degrees)]
     lines = [
         "# Estimaciones técnicas para la solicitud RES (generado)",
         "",
         "Generado por `experiments/estimate_hardware_cost.py`. Topologías **genéricas e hipotéticas**; puertas nativas "
         "supuestas `{RX, RY, RZ, CZ}`. Profundidad nativa: máximo sobre 20 circuitos con pesos y datos aleatorios.",
+        "",
+        f"Arquitectura QCNN: `{args.architecture}` ({ansatz.summary()['trainable_weights']} pesos, "
+        f"lectura en el qubit {ansatz.readout_qubit}).",
         "",
         "## Tamaño del circuito (4 qubits lógicos, 1 qubit medido)",
         "",
@@ -78,7 +94,7 @@ def main(argv: list[str] | None = None) -> dict:
     lines.append("")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text("\n".join(lines), encoding="utf-8")
-    payload = {"shots": args.shots, "circuits": circuits, "scenarios": scenarios,
+    payload = {"shots": args.shots, "architecture": ansatz.summary(), "circuits": circuits, "scenarios": scenarios,
                "time_models": {k: vars(v) for k, v in TIME_MODELS.items()}}
     args.json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"Wrote {args.output} and {args.json}")

@@ -47,9 +47,10 @@ from src.hardware_execution import (
     mitigate_z_expectation,
     z_expectation,
 )
+from src.qcnn_architectures import build_ansatz, build_qibo_circuit
 from src.qcnn_engine import QCNNConfig, build_qcnn_circuit
 from src.transpilation import choose_layout, topology_edges, transpile
-from src.variational_training import binary_metrics, mse
+from src.variational_training import AnsatzEvaluator, binary_metrics, mse
 
 SCHEMA_VERSION = "1"
 
@@ -95,14 +96,18 @@ def load_run(path: Path) -> dict[str, Any]:
         note = "checkpoint trained with shots/noise"
     else:
         note = "checkpoint trained in exact simulation"
+    # Runs written before the architectures existed (phases A-C) are v1.
+    architecture = condition.get("architecture", "v1")
     return {
         "path": str(path),
         "dataset": condition["dataset"],
         "encoding": condition["encoding"],
         "optimizer": condition["optimizer"],
+        "architecture": architecture,
         "dataset_seed": int(run["seeds"]["dataset"]),
         "initialization_seed": int(run["seeds"]["initialization"]),
-        "weights": np.asarray(run["training"]["best_weights"], dtype=float).reshape(2, 4),
+        "weights": np.asarray(run["training"]["best_weights"], dtype=float).reshape(
+            build_ansatz(architecture, 4).weight_shape),
         "checkpoint_step": run["training"]["best_step"],
         # Compare exact predictions with the stored *exact* test accuracy: for runs
         # trained with shots/noise, test.metrics is a measured estimate and the exact
@@ -114,6 +119,19 @@ def load_run(path: Path) -> dict[str, Any]:
         ),
         "training_note": note,
     }
+
+
+def logical_circuit(architecture: str, features, weights, encoding: str):
+    """Measurement-free logical circuit of one sample (v1 keeps the historical builder)."""
+    if architecture == "v1":
+        return build_qcnn_circuit(features, weights, QCNNConfig(4, encoding=encoding))
+    return build_qibo_circuit(build_ansatz(architecture, 4), weights, features, encoding)
+
+
+def exact_expectations(architecture: str, weights, features, encoding: str) -> np.ndarray:
+    if architecture == "v1":
+        return FastQCNN(FastQCNNConfig(4, encoding=encoding)).expectations(weights, features)[:, 0]
+    return AnsatzEvaluator(architecture, 4, encoding).predict(weights, features, shots=None, rng=None)
 
 
 def summarize(predictions: np.ndarray, targets: np.ndarray) -> dict[str, Any]:
@@ -170,14 +188,21 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
         edges = parse_edges(args.edges) if args.edges else topology_edges(args.topology, args.device_qubits)
         basis_gates = parse_basis_gates(args.basis_gates)
     runs = [load_run(path) for path in args.runs]
+    architectures = {run["architecture"] for run in runs}
+    if len(architectures) != 1:
+        raise SystemExit("all checkpoints of one invocation must use the same architecture "
+                         f"(found {sorted(architectures)}); run one invocation per architecture.")
+    architecture = runs[0]["architecture"]
+    ansatz = build_ansatz(architecture, 4)
+    readout = (ansatz.readout_qubit,)
     seeds = np.random.SeedSequence(args.seed).spawn(2 + len(runs))
     started = time.time()
 
     # Layout is fixed once from the circuit structure (identical for every sample).
     compact_circuits = args.executor == "mock"
-    probe = build_qcnn_circuit(np.full(4, 0.5), np.zeros((2, 4)), QCNNConfig(4, encoding=runs[0]["encoding"]))
+    probe = logical_circuit(architecture, np.full(4, 0.5), np.zeros(ansatz.weight_shape), runs[0]["encoding"])
     layout = choose_layout(probe, edges)
-    probe_t = transpile(probe, edges, layout=layout, compact=compact_circuits)
+    probe_t = transpile(probe, edges, measured=readout, layout=layout, compact=compact_circuits)
 
     if args.executor == "mock":
         noise = MockNoise(args.noise_1q, args.noise_2q, args.readout_p01, args.readout_p10)
@@ -206,8 +231,6 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
     results, total_circuits, max_native_depth = [], 2 * calibration_start.circuits, 0
     for run, seed_seq in zip(runs, seeds[2:]):
         data, partition_summary = load_partitions(run["dataset"], run["dataset_seed"], 4)
-        fast = FastQCNN(FastQCNNConfig(4, encoding=run["encoding"]))
-        config = QCNNConfig(4, encoding=run["encoding"])
         run_result = {k: v for k, v in run.items() if k != "weights"}
         run_result["weights"] = run["weights"].tolist()
         run_result["splits"] = {}
@@ -215,9 +238,10 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
             features, targets = data[split]
             if args.max_samples is not None:
                 features, targets = features[: args.max_samples], targets[: args.max_samples]
-            exact = fast.expectations(run["weights"], features)[:, 0]
+            exact = exact_expectations(architecture, run["weights"], features, run["encoding"])
             transpiled = [
-                transpile(build_qcnn_circuit(x, run["weights"], config), edges, layout=layout, compact=compact_circuits)
+                transpile(logical_circuit(architecture, x, run["weights"], run["encoding"]), edges,
+                          measured=readout, layout=layout, compact=compact_circuits)
                 for x in features
             ]
             if any(t.measured_physical != probe_t.measured_physical or t.physical_qubits != probe_t.physical_qubits
@@ -260,6 +284,7 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
                       for k, v in vars(args).items()},
         "selection_note": "checkpoints were selected on validation during training; this script selects nothing.",
         "executor": executor.capabilities.to_dict(),
+        "architecture": ansatz.summary(),
         "coupling_edges": [list(e) for e in edges],
         "layout": probe_t.to_dict(),
         "max_native_depth": max_native_depth,

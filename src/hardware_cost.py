@@ -198,8 +198,12 @@ SPLIT_SIZES = {
 }
 
 
-def default_scenarios(shots: int = 1000) -> list[CostEstimate]:
-    """Scenarios of the BSC plan (phase 3 inference, phase 4 short training)."""
+def default_scenarios(shots: int = 1000, weight_degrees=None) -> list[CostEstimate]:
+    """Scenarios of the BSC plan (phase 3 inference, phase 4 short training).
+
+    ``weight_degrees`` (``Ansatz.weight_degrees``) counts the training circuits
+    of another QCNN architecture; ``None`` keeps the v1 accounting.
+    """
     bc, iris = SPLIT_SIZES["breast-cancer"], SPLIT_SIZES["iris"]
     return [
         inference_cost("H1-smoke", n_validation=0, n_test=iris["test"], checkpoints=1, shots=shots),
@@ -208,13 +212,13 @@ def default_scenarios(shots: int = 1000) -> list[CostEstimate]:
         inference_cost("H1-breast-cancer", n_validation=bc["validation"], n_test=bc["test"], checkpoints=8,
                        shots=shots, calibration_repeats=4),
         training_cost("H2-iris-sequential-10-steps", optimizer="sequential", n_train=iris["train"],
-                      n_validation=iris["validation"], steps=10, shots=shots),
+                      n_validation=iris["validation"], steps=10, shots=shots, weight_degrees=weight_degrees),
         training_cost("H2-iris-spsa-100-steps-mb10", optimizer="spsa", n_train=iris["train"],
-                      n_validation=iris["validation"], steps=100, shots=shots, minibatch=10),
+                      n_validation=iris["validation"], steps=100, shots=shots, minibatch=10, weight_degrees=weight_degrees),
         training_cost("H2-iris-adam-100-steps (reference, not proposed)", optimizer="adam",
-                      n_train=iris["train"], n_validation=iris["validation"], steps=100, shots=shots),
+                      n_train=iris["train"], n_validation=iris["validation"], steps=100, shots=shots, weight_degrees=weight_degrees),
         training_cost("simulation-equivalent: BC adam 100 steps (not proposed)", optimizer="adam",
-                      n_train=bc["train"], n_validation=bc["validation"], steps=100, shots=shots),
+                      n_train=bc["train"], n_validation=bc["validation"], steps=100, shots=shots, weight_degrees=weight_degrees),
     ]
 
 

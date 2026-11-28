@@ -9,6 +9,9 @@ Example (phase-C grid):
     qml_env/Scripts/python.exe -B -m experiments.make_variational_jobs \
         --datasets breast-cancer iris --dataset-seeds 1 2 3 4 5 6 7 8 9 10 \
         --output-root results/variational/C-partitions --jobs-file slurm/jobs/phaseC.txt
+
+Other QCNN architectures use the same grid with ``--architecture`` (written to
+every job; use a separate ``--output-root`` per architecture).
 """
 
 from __future__ import annotations
@@ -28,6 +31,8 @@ def main(argv: list[str] | None = None) -> list[str]:
     parser.add_argument("--init-seeds", nargs="+", type=int, default=[19, 23, 29, 31, 37, 41, 43, 47])
     parser.add_argument("--execution-seed", type=int, default=101)
     parser.add_argument("--max-steps", type=int, default=100)
+    parser.add_argument("--architecture", default="v1",
+                        help="QCNN architecture passed to every job (v1, v1-param-pool or qibo)")
     parser.add_argument("--extra", type=str, default="", help="extra arguments appended to every job")
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--jobs-file", type=Path, required=True)
@@ -47,6 +52,7 @@ def main(argv: list[str] | None = None) -> list[str]:
                         "--init-seeds " + " ".join(map(str, args.init_seeds)),
                         f"--execution-seed {args.execution_seed} --max-steps {args.max_steps}",
                         HYPERPARAMETERS,
+                        "" if args.architecture == "v1" else f"--architecture {args.architecture}",
                         args.extra,
                         f"--output-dir {out.as_posix()}",
                     ]).replace("  ", " ").strip())

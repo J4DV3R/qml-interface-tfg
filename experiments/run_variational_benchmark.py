@@ -34,10 +34,12 @@ import numpy as np
 from src.classical_baseline import fit_logistic_regression, majority_label
 from src.datasets import PARTITIONS, load_dataset_partitions
 from src.fast_qcnn import FastQCNNConfig
+from src.qcnn_architectures import ARCHITECTURES, build_ansatz, initialize_ansatz_weights
 from src.qcnn_engine import initialize_weights
 from src.variational_training import (
     OPTIMIZERS,
     FastEvaluator,
+    AnsatzEvaluator,
     QiboEvaluator,
     VariationalTrainingConfig,
     binary_metrics,
@@ -143,11 +145,22 @@ def baselines(data, seed: int, include_test: bool) -> dict[str, Any]:
 def make_evaluator(args, encoding: str, exact_diagnostic: bool = False):
     p = 0.0 if exact_diagnostic else args.noise
     r = 0.0 if exact_diagnostic else args.readout_error
+    if args.architecture != "v1":
+        # Alternative architectures (src.qcnn_architectures): vectorized simulator only.
+        return AnsatzEvaluator(args.architecture, 4, encoding, depolarizing_probability=p, readout_error=r)
     if args.backend == "qibo" and not exact_diagnostic:
         return QiboEvaluator(4, encoding, depolarizing_probability=p, readout_error=r)
     return FastEvaluator(
         FastQCNNConfig(4, 1, encoding, depolarizing_probability=p, readout_error=r)
     )
+
+
+def initial_weights(args, init_seed: int) -> np.ndarray:
+    """v1 keeps the historical initializer (phases A-C); other architectures use their weight shape."""
+    if args.architecture == "v1":
+        return initialize_weights(4, seed=init_seed, low=-args.init_scale, high=args.init_scale)
+    return initialize_ansatz_weights(build_ansatz(args.architecture, 4), init_seed,
+                                     low=-args.init_scale, high=args.init_scale)
 
 
 def training_config(args, optimizer: str) -> VariationalTrainingConfig:
@@ -188,6 +201,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="local depolarizing probability after RY/RZ/CNOT (simulator sensitivity, not a calibration)")
     parser.add_argument("--readout-error", type=float, default=0.0, help="symmetric readout bit-flip probability")
     parser.add_argument("--backend", choices=("fast", "qibo"), default="fast")
+    parser.add_argument("--architecture", choices=ARCHITECTURES, default="v1",
+                        help="QCNN architecture (src/qcnn_architectures.py); v1 reproduces phases A-C")
     parser.add_argument("--gd-lr", type=float, default=0.5)
     parser.add_argument("--adam-lr", type=float, default=0.05)
     parser.add_argument("--spsa-a", type=float, default=0.2)
@@ -227,6 +242,8 @@ def run(argv: list[str] | None = None) -> Path:
             raise ValueError("noise must be in [0, 1] and readout error in [0, 0.5].")
         if args.backend == "qibo" and args.readout_error:
             raise ValueError("readout error is only modeled by the fast backend.")
+        if args.backend == "qibo" and args.architecture != "v1":
+            raise ValueError("the qibo backend is only available for the v1 architecture.")
         for optimizer in args.optimizers:
             training_config(args, optimizer)
     except ValueError as exc:
@@ -285,7 +302,7 @@ def run(argv: list[str] | None = None) -> Path:
             config = training_config(args, optimizer)
             for init_seed in args.init_seeds:
                 rng = np.random.default_rng(np.random.SeedSequence([args.execution_seed, init_seed]))
-                initial = initialize_weights(4, seed=init_seed, low=-args.init_scale, high=args.init_scale)
+                initial = initial_weights(args, init_seed)
                 evaluator = make_evaluator(args, encoding)
                 result = train_variational_qcnn(
                     train_x, train_y, val_x, val_y, initial, evaluator, config, rng
@@ -300,6 +317,7 @@ def run(argv: list[str] | None = None) -> Path:
                         "noise": args.noise,
                         "readout_error": args.readout_error,
                         "backend": args.backend,
+                        "architecture": args.architecture,
                     },
                     "seeds": {
                         "dataset": args.dataset_seed,

@@ -12,6 +12,9 @@ connectivity:
 3. **Native decomposition** into ``{RX, RY, RZ, CZ}``; ``CNOT`` becomes
    ``RY(-pi/2) . CZ . RY(pi/2)`` on the target, ``H`` becomes
    ``RZ(pi)`` then ``RY(pi/2)`` (up to global phase) and ``SWAP`` three CNOTs.
+   The two-qubit rotations of the ``qibo`` architecture become
+   ``RZZ(t) = CNOT . RZ(t) . CNOT``, ``RXX(t) = (H x H) RZZ(t) (H x H)`` and
+   ``RYY(t) = (RX(pi/2) x RX(pi/2)) RZZ(t) (RX(-pi/2) x RX(-pi/2))``.
    Consecutive rotations about the same axis on a qubit are merged.
 
 The native set is an **assumption** modelled on superconducting devices
@@ -37,7 +40,7 @@ from qibo import gates
 from qibo.models import Circuit
 
 NATIVE_GATES = ("RX", "RY", "RZ", "CZ")
-_SUPPORTED_INPUT = {"RX", "RY", "RZ", "H", "X", "CNOT", "CZ", "SWAP"}
+_SUPPORTED_INPUT = {"RX", "RY", "RZ", "H", "X", "CNOT", "CZ", "SWAP", "RXX", "RYY", "RZZ"}
 _EXHAUSTIVE_LIMIT = 200_000
 
 
@@ -157,6 +160,17 @@ def _native_ops(name: str, qubits: tuple[int, ...], theta: float | None) -> list
     if name == "SWAP":
         a, b = qubits
         return _native_ops("CNOT", (a, b), None) + _native_ops("CNOT", (b, a), None) + _native_ops("CNOT", (a, b), None)
+    if name in ("RZZ", "RXX", "RYY"):
+        a, b = qubits
+        core = _native_ops("CNOT", (a, b), None) + [("RZ", (b,), theta)] + _native_ops("CNOT", (a, b), None)
+        if name == "RZZ":
+            return core
+        if name == "RXX":
+            basis = _native_ops("H", (a,), None) + _native_ops("H", (b,), None)
+            return basis + core + basis
+        before = [("RX", (a,), math.pi / 2), ("RX", (b,), math.pi / 2)]
+        after = [("RX", (a,), -math.pi / 2), ("RX", (b,), -math.pi / 2)]
+        return before + core + after
     raise ValueError(f"gate {name} is not supported by the transpiler.")
 
 
