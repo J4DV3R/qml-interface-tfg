@@ -285,10 +285,15 @@ JSON de resultados y su configuración.
   20, 24 y 27 de noviembre); su versión PDF está en `docs/reports/`.
 - `docs/tutor-briefing-2026-11-28.md`: cambios desde la tutoría del 24-nov y
   decisiones tomadas (línea variacional principal, QGD opcional, fase D).
-- `docs/wiki/`: wiki de producto (formato GitHub Wiki: `Home.md`, `_Sidebar.md`
-  y 37 páginas en 8 bloques; explicación conceptual y práctica, genérica respecto
-  a los modelos, no historial). Esqueleto sin contenido; criterios en
-  `docs/wiki/README.md`.
+- **Wiki de producto:** vive en la wiki de GitHub
+  (https://github.com/J4DV3R/qml-interface-tfg/wiki; repositorio
+  `qml-interface-tfg.wiki.git`), no en este repositorio. `Home`, `_Sidebar` y
+  37 páginas en 8 bloques; escritas `Home`, `Instalacion` y
+  `Primer-experimento`, el resto esqueletos. Criterios: documenta el producto
+  final de forma conceptual y práctica con un mínimo de teoría, es genérica
+  respecto a los modelos (bloque «Modelos» con una página por modelo y
+  `Plantilla-de-modelo`), no es historial (fechas, fases y tutorías van en el
+  log), y las fuentes internas de cada página van en un comentario HTML.
 - `docs/reports/`: informes LaTeX/PDF (resultados variacionales, resumen para
   la tutoría y guía de fundamentos para preparar la tutoría), con figuras y
   tablas generadas desde los JSON por
