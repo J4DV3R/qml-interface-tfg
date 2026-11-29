@@ -288,8 +288,8 @@ JSON de resultados y su configuración.
 - **Wiki de producto:** vive en la wiki de GitHub
   (https://github.com/J4DV3R/qml-interface-tfg/wiki; repositorio
   `qml-interface-tfg.wiki.git`), no en este repositorio. `Home`, `_Sidebar` y
-  37 páginas en 8 bloques; escritas `Home`, `Instalacion` y
-  `Primer-experimento`, el resto esqueletos. Criterios: documenta el producto
+  37 páginas en 8 bloques, todas escritas (29-nov-2026; enlaces, anclas e
+  imágenes comprobados, sin páginas huérfanas). Criterios: documenta el producto
   final de forma conceptual y práctica con un mínimo de teoría, es genérica
   respecto a los modelos (bloque «Modelos» con una página por modelo y
   `Plantilla-de-modelo`), no es historial (fechas, fases y tutorías van en el
