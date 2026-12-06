@@ -7,7 +7,21 @@
 \pending{Sintetizar la validación, convergencia, codificaciones, ruido y comparación clásica.}
 
 \section{Conclusiones sobre la plataforma}
-\pending{Valorar modularidad, reproducibilidad, usabilidad, trazabilidad y extensibilidad.}
+\begin{itemize}
+  \item \textbf{Modularidad.} Separar el núcleo experimental de la aplicación, y dentro de esta el modelo, el controlador y la vista, ha permitido que tres clientes distintos (los scripts, la ventana y la ejecución sin interfaz) usen el mismo código. Las pruebas de arquitectura vigilan esas fronteras, de modo que no dependen solo de la disciplina.
+  \item \textbf{Reproducibilidad.} Es la propiedad mejor respaldada por evidencia. Las huellas de partición, las semillas separadas y la procedencia registrada en cada manifiesto permiten comprobar si dos ejecuciones usan el mismo código y los mismos datos. Un flujo de la aplicación reproduce exactamente un resultado de la fase C. Además, al preparar la fase D se reejecutó con el código actual una invocación de la fase C (ocho entrenamientos), y sus historiales, checkpoints y resultados de test coinciden exactamente; solo cambia el campo nuevo que registra la arquitectura.
+  \item \textbf{Trazabilidad.} Ningún resultado de la memoria se escribe a mano. Las tablas y figuras se generan desde los JSON, y cada afirmación sobre el estado del proyecto lleva su etiqueta (implementado, validado o evaluado).
+  \item \textbf{Corrección metodológica por diseño.} El preprocesado se ajusta dentro de la partición y solo con train, el checkpoint se elige con validation y test se predice una vez. Al estar en el código, estas reglas no dependen de que el usuario las recuerde.
+  \item \textbf{Extensibilidad.} Las dos arquitecturas alternativas se añadieron como un parámetro del algoritmo, sin tocar el motor de flujos, el controlador ni la vista. Falta comprobarla con un segundo algoritmo, que es la prueba más exigente.
+  \item \textbf{Usabilidad.} La aplicación permite montar y ejecutar el experimento de referencia sin programar, pero no se ha evaluado con usuarios. Es la valoración más débil de las cinco.
+\end{itemize}
 
 \section{Trabajo futuro}
-\pending{Describir nuevos algoritmos QML, nuevos datasets, multiclase, hardware real, ejecución distribuida, colas, usuarios y visualización avanzada.}
+\begin{itemize}
+  \item \textbf{Nuevos algoritmos QML.} El siguiente algoritmo está por decidir en la tutoría. Integrarlo será la verdadera prueba de la extensibilidad.
+  \item \textbf{Hardware real.} Registrar los resultados del piloto y ejecutar la inferencia y los entrenamientos cortos previstos en MareNostrum5-Ona. Para ello hay que confirmar la topología, las puertas nativas y los parámetros de Slurm, y sustituir el ruido supuesto por uno calibrado.
+  \item \textbf{Modelos y datos.} Abordar la clasificación multiclase, el entrenamiento por minilotes y conjuntos de datos con más características. Para estos últimos habría que estudiar codificaciones con recarga de datos o más qubits, en lugar de reducir siempre a cuatro componentes.
+  \item \textbf{Ejecución a mayor escala.} Lanzar desde la aplicación los estudios sistemáticos que hoy se ejecutan con scripts, enviándolos a una cola o a un clúster y siguiendo su progreso.
+  \item \textbf{Usuarios.} Hacer un estudio de usabilidad con tareas, tiempos y un cuestionario. Si la plataforma se comparte, añadir gestión de usuarios y proyectos compartidos.
+  \item \textbf{Visualización.} Comparar varios experimentos en una misma vista, con curvas y distribuciones por semilla y por partición, en lugar de un informe por ejecución.
+\end{itemize}
