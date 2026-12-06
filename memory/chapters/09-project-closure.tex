@@ -1,25 +1,114 @@
 \chapter{Cierre del proyecto}
 
+Este capítulo resume el estado de la solución a 6 de diciembre de 2026. Cada afirmación usa las etiquetas del capítulo~1: \emph{implementado} (el código existe), \emph{validado} (una prueba concreta pasó sobre una revisión concreta) y \emph{evaluado} (un experimento con resultados persistidos y analizados).
+
 \section{Estado final de la solución}
-\pending{Describir el estado alcanzado por la plataforma, el motor QML, la QCNN y la aplicación.}
+\begin{itemize}
+  \item \textbf{Núcleo experimental} (\texttt{src/}): implementado y validado. Tiene una única implementación en NumPy de los datos, la partición, las métricas y las referencias clásicas, y la comparten los scripts y la aplicación. La suite completa (212 pruebas) pasó el 28 de noviembre de 2026 en Python~3.14.3 y en Python~3.10.11.
+  \item \textbf{QCNN}: tres arquitecturas implementadas y validadas frente a Qibo (\texttt{v1}, \texttt{v1-param-pool} y \texttt{qibo}). La arquitectura \texttt{v1} está evaluada en simulación (fases A, B y C). La comparación de las tres (fase~D) está pre-registrada y en ejecución.
+  \item \textbf{Entrenamiento}: la línea variacional, que es la principal, está implementada, validada y evaluada en simulación. La ruta QGD está implementada y validada unitariamente; solo tiene perfiles exploratorios. El legado híbrido con PyTorch se conserva para reproducir los resultados iniciales.
+  \item \textbf{Aplicación QML Workbench}: implementada y validada. Las 30 pruebas de \texttt{tests/test\_workbench.py}, que incluyen las fronteras MVC, pasan sobre la revisión \texttt{1519dbd}. Se distribuye también como ejecutable de Windows.
+  \item \textbf{Preparación para hardware}: implementada y validada en simulación y con un Qililab simulado en memoria. No se ha ejecutado en el hardware del BSC desde este repositorio.
+\end{itemize}
 
 \section{Funcionalidades implementadas}
-\pending{Enumerar funcionalidades terminadas y aportar evidencias.}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Funcionalidad} & \textbf{Evidencia} \\
+\midrule
+Datos sin fugas (partición estratificada, preprocesado ajustado en train) & \texttt{tests/test\_datasets.py}: reproduce las 132 huellas de partición de las fases B y C. \\
+Circuitos QCNN y simuladores & \texttt{tests/test\_fast\_qcnn.py} y \texttt{tests/test\_qcnn\_architectures.py}: equivalencia con Qibo (error menor que $10^{-10}$) y cono de luz. \\
+Entrenamiento variacional (GD, Adam, SPSA, secuencial) & \texttt{tests/test\_variational\_training.py}; resultados de las fases A--C en \texttt{results/variational/}. \\
+Entrenamiento QGD & Pruebas de \texttt{test\_quantum\_*.py} y perfiles de \texttt{results/quantum-training/}. \\
+Aplicación de flujos de nodos & \texttt{tests/test\_workbench.py} (30 pruebas); un flujo configurado como la fase C reproduce su partición, su checkpoint y su accuracy de test. \\
+Estimación de tiempos & \texttt{tests/test\_runtime\_estimation.py}. \\
+Preparación para hardware & \texttt{tests/test\_hardware\_preparation.py}; estimaciones en \texttt{docs/bsc/}. \\
+Análisis estadístico y figuras & \texttt{tests/test\_partition\_analysis.py} y \texttt{tests/test\_experiment\_clis.py}: las tablas del informe se regeneran idénticas desde los JSON. \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
 \section{Funcionalidades parcialmente implementadas}
-\pending{Indicar qué partes están incompletas y cuál es su estado.}
+\begin{itemize}
+  \item \textbf{Fase D.} El ajuste, los trabajos y parte de las ejecuciones están hechos. Faltan las ejecuciones restantes de la arquitectura \texttt{qibo}, que son las más costosas, y el análisis.
+  \item \textbf{Ruta QGD.} No hay una evaluación de convergencia ni de rendimiento. Algunas configuraciones no mueven los pesos (el desplazamiento entero es cero para todos los códigos de gradiente), y la aceptación de la actualización modular frente al recorte propuesto sigue pendiente.
+  \item \textbf{Ejecución en hardware.} El adaptador de Qililab, la transpilación y los trabajos Slurm existen, pero las topologías y las puertas nativas son supuestas y los parámetros de Slurm están por confirmar con el BSC. El piloto lanzado el 24 de noviembre no tiene resultados en el repositorio.
+  \item \textbf{Usabilidad.} La aplicación no se ha evaluado con usuarios.
+\end{itemize}
 
 \section{Funcionalidades previstas}
-\pending{Diferenciar diseño preparado, trabajo futuro y elementos fuera del alcance.}
+\begin{itemize}
+  \item \textbf{Diseño preparado, sin ejecutar:} las ejecuciones de inferencia y de entrenamientos cortos en MareNostrum5-Ona y las simulaciones por lotes en MN5-GPP (figura~\ref{fig:despliegue}).
+  \item \textbf{Trabajo futuro:}
+  \begin{itemize}
+    \item un segundo algoritmo QML, todavía por decidir;
+    \item la clasificación multiclase y el entrenamiento por minilotes;
+    \item modelos de ruido más completos (amortiguamiento de amplitud y de fase) o calibrados con el dispositivo;
+    \item la evaluación de usabilidad.
+  \end{itemize}
+  \item \textbf{Fuera del alcance:} la gestión de usuarios, un servidor web y la ejecución distribuida o en colas desde la propia aplicación.
+\end{itemize}
 
 \section{Objetivos alcanzados}
-\pending{Relacionar objetivos con resultados, requisitos y evidencias.}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{2.2cm}X}
+\toprule
+\textbf{Objetivo específico} & \textbf{Estado} & \textbf{Evidencia} \\
+\midrule
+1. Analizar los requisitos & Cumplido & Capítulo~\ref{chap:analisis}. \\
+2. Arquitectura modular y MVC & Cumplido & Capítulo~\ref{chap:diseno}; \texttt{ArchitectureTests}. \\
+3. QCNN sobre Qibo, cono de luz y alternativas & Cumplido & Sección~\ref{sec:cono-luz}; \texttt{results/diagnostics/}. \\
+4. Motor de entrenamiento con varios optimizadores y modos & Cumplido & Sección~\ref{sec:variacional}. \\
+5. Interfaz de flujos de nodos & Cumplido & Anexo~B; \texttt{tests/test\_workbench.py}. \\
+6. Reproducibilidad & Cumplido & Huellas de partición, procedencia en los manifiestos y regeneración de tablas. \\
+7. Evaluación pre-registrada frente a referencias clásicas & Cumplido para \texttt{v1}; fase~D en curso & Fases A--C (sección~\ref{sec:variacional}). \\
+8. Preparación para hardware real & Parcial & Validada en simulación; sin ejecuciones en el BSC registradas. \\
+9. Extensibilidad & Cumplido & Las dos arquitecturas nuevas se añadieron sin tocar el motor, el controlador ni la vista. \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
 \section{Limitaciones y deuda técnica}
-\pending{Registrar limitaciones científicas, técnicas, de usabilidad, rendimiento y mantenimiento.}
+\begin{itemize}
+  \item \textbf{Científicas.}
+  \begin{itemize}
+    \item Los conjuntos de datos son pequeños y la QCNN tiene cuatro qubits.
+    \item Toda la evaluación es en simulación.
+    \item La arquitectura evaluada (\texttt{v1}) ignora una característica y queda por debajo de la regresión logística.
+  \end{itemize}
+  \item \textbf{Técnicas.}
+  \begin{itemize}
+    \item El pooling es lógico: el registro no se reduce.
+    \item Qibo~0.1.11 no incluye transpilador, y dos defectos de sus canales de ruido obligan a evitarlos (sección~30 del log técnico).
+    \item El ruido modelado es despolarizante local más error de lectura.
+  \end{itemize}
+  \item \textbf{Rendimiento.} El parameter-shift ejecuta el circuito dos veces por cada aparición de una puerta parametrizada. Por eso la arquitectura \texttt{qibo}, con 42 pesos, es la más costosa de entrenar.
+  \item \textbf{Usabilidad.} No hay estudio con usuarios. La interfaz está solo en español.
+  \item \textbf{Mantenimiento.}
+  \begin{itemize}
+    \item \texttt{requirements.txt} es una lista amplia, no un conjunto mínimo de dependencias de ejecución.
+    \item La versión de parche 3.10.13 de Python no se ha validado (sí la 3.10.11).
+    \item Para añadir una arquitectura a la aplicación hay que declararla también en la lista de opciones del algoritmo.
+  \end{itemize}
+\end{itemize}
 
 \section{Reproducibilidad final}
-\pending{Describir cómo instalar, ejecutar y repetir la solución y sus experimentos.}
+La instalación y la ejecución se describen en el anexo~A. Para repetir un resultado:
+\begin{enumerate}
+  \item crear el entorno con \texttt{requirements.txt} y comprobarlo con la suite de pruebas;
+  \item generar los trabajos de una fase con \texttt{experiments/make\_variational\_jobs.py}, o tomar el comando que registra cada manifiesto (la fase~D guarda además sus listas de trabajos en \texttt{jobs/});
+  \item ejecutar cada línea con \texttt{experiments/run\_variational\_benchmark.py}, que se niega a sobrescribir una carpeta existente;
+  \item analizar con \texttt{experiments/analyze\_partitions.py} (o el análisis de la fase correspondiente) y regenerar las tablas y figuras del informe con \texttt{plot\_variational\_report.py}, también en \texttt{experiments/}.
+\end{enumerate}
+Cada manifiesto guarda la revisión de Git, el hash de los cambios sin confirmar, las versiones de las bibliotecas, el comando, la configuración, las tres semillas por separado y las huellas de cada partición. Con eso se puede comprobar si una repetición usa el mismo código y los mismos datos. Desde la aplicación, un proyecto \texttt{.qmlflow} guarda el flujo completo y el informe exportado guarda su configuración.
 
 \section{Mantenibilidad y extensibilidad}
-\pending{Evaluar la incorporación de nuevos datasets, modelos, backends y vistas.}
+\begin{itemize}
+  \item \textbf{Nuevos conjuntos de datos.} El nodo Dataset acepta un CSV con una columna de etiqueta sin cambiar código. Un conjunto de datos integrado se añade como cargador en \texttt{src/datasets.py} y como opción del nodo (anexo~C).
+  \item \textbf{Nuevos modelos.} Un algoritmo se registra con \texttt{@register\_algorithm}, declara su esquema de hiperparámetros y recibe solo train y validation. La aplicación genera su formulario. Las dos arquitecturas alternativas se incorporaron así.
+  \item \textbf{Nuevos backends.} La ejecución medida pasa por el contrato \texttt{CircuitExecutor}, y la ejecución por lotes en hardware por su extensión \texttt{BatchCircuitExecutor}. El simulador de Qibo, el simulador del dispositivo y el ejecutor de Qililab los implementan, de modo que un proveedor nuevo es otra implementación de esos contratos.
+  \item \textbf{Nuevas vistas.} La vista solo conoce los controladores y recibe eventos. Las pruebas de arquitectura comprueban que el modelo y el controlador no importan Qt, así que se puede sustituir la interfaz sin tocar las capas inferiores.
+\end{itemize}
