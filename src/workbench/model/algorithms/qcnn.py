@@ -43,8 +43,9 @@ ARCHITECTURE_CHOICES = [
     ("qibo", "Ansatz QuantumCNN de Qibo (42 pesos)"),
 ]
 ARCHITECTURE_NOTES = {
-    "v1": "La salida del circuito v1 no depende de la característica x3 ni de 3 de los 8 pesos "
-          "(log técnico, sección 37).",
+    "v1": "La salida del circuito v1 no depende de la cuarta característica ni de 3 de los 8 pesos: la "
+          "última CNOT de la convolución y la del pooling se anulan. Usa v1-param-pool o qibo para un "
+          "modelo que use las 4 características.",
     "v1-param-pool": "Pooling parametrizado RY(a)·RY(b)·CNOT·RY(−a): las 4 características y los 12 pesos "
                      "influyen en la salida (diagnóstico del cono de luz).",
     "qibo": "Ansatz de qibo.models.QuantumCNN sin sesgo entrenable y con nuestra codificación; 2 de los 42 "
@@ -66,7 +67,7 @@ class VariationalQCNN(QMLAlgorithm):
         default_lr = 0.5 if optimizer == "gd" else 0.1
         return [
             ChoiceParam("architecture", "Arquitectura", "v1",
-                        "Circuito de la QCNN. v1 se conserva para reproducir las fases A-C.",
+                        "Circuito de la QCNN. v1 es el original y se conserva para reproducir resultados anteriores.",
                         choices=ARCHITECTURE_CHOICES, group="Modelo"),
             ChoiceParam("encoding", "Codificación", "angle",
                         "Cómo se cargan las 4 características en los qubits.",
@@ -78,9 +79,9 @@ class VariationalQCNN(QMLAlgorithm):
             IntParam("max_steps", "Pasos máximos", 100, "Pasos (o barridos, en el secuencial).",
                      minimum=1, maximum=10_000, group="Optimización"),
             FloatParam("learning_rate", "Tasa de aprendizaje", default_lr,
-                       "Fase A: GD 0,5 y Adam 0,1.", minimum=1e-6, maximum=10.0, decimals=4,
+                       "Valores de referencia: 0,5 con descenso de gradiente y 0,1 con Adam.", minimum=1e-6, maximum=10.0, decimals=4,
                        visible_when={"optimizer": GRADIENT}, group="Optimización"),
-            FloatParam("spsa_a", "SPSA: ganancia a", 1.6, "Fase A: 1,6.", minimum=1e-6, maximum=100.0,
+            FloatParam("spsa_a", "SPSA: ganancia a", 1.6, "Valor de referencia: 1,6.", minimum=1e-6, maximum=100.0,
                        visible_when={"optimizer": ("spsa",)}, group="Optimización"),
             FloatParam("spsa_c", "SPSA: perturbación c", 0.1, minimum=1e-6, maximum=10.0,
                        visible_when={"optimizer": ("spsa",)}, group="Optimización"),
