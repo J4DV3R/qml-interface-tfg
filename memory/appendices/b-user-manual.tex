@@ -3,7 +3,19 @@
 Este manual describe QML Workbench. La guía de referencia, que se mantiene al día con la aplicación, es \texttt{docs/workbench/README.md}.
 
 \section{Abrir la aplicación}
-La aplicación se abre con doble clic en \texttt{QML Workbench.exe} o con \texttt{python -m src.workbench}. Se carga la plantilla «Clasificación QML»: Dataset $\rightarrow$ QML $\rightarrow$ Procesado de resultados $\rightarrow$ Resultados. Si no hay ningún proyecto abierto, la página de inicio ofrece tres opciones: crear un proyecto desde una plantilla, crear un proyecto vacío o abrir uno guardado.
+La aplicación se abre con doble clic en \texttt{QML Workbench.exe} o con \texttt{python -m src.workbench}. Se carga la plantilla «Clasificación QML»: Dataset $\rightarrow$ QML $\rightarrow$ Procesado de resultados $\rightarrow$ Resultados. Si no hay ningún proyecto abierto, la página de inicio ofrece tres opciones: crear un proyecto desde una plantilla, crear un proyecto vacío o abrir uno guardado (figura~\ref{fig:ui-inicio}). La figura~\ref{fig:ui-plantilla} muestra la plantilla recién abierta.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/screenshots/pagina-de-inicio.png}
+  \caption{Página de inicio, cuando no hay proyectos abiertos}
+  \label{fig:ui-inicio}
+\end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/screenshots/plantilla-clasificacion.png}
+  \caption{Plantilla «Clasificación QML» recién abierta}
+  \label{fig:ui-plantilla}
+\end{figure}
 
 \section{Crear y configurar un experimento}
 \begin{enumerate}
@@ -18,6 +30,13 @@ La aplicación se abre con doble clic en \texttt{QML Workbench.exe} o con \textt
   Los cambios válidos se aplican al momento; los errores se muestran en el propio formulario.
   \item Consultar el panel \textbf{Tiempo estimado}, que indica la duración de la simulación en el equipo y el coste supuesto en el hardware Ona, antes de ejecutar.
 \end{enumerate}
+La figura~\ref{fig:ui-parametros} muestra el formulario del nodo QML y el panel de estimación.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/screenshots/parametros-y-estimacion.png}
+  \caption{Parámetros del nodo QML y tiempo estimado}
+  \label{fig:ui-parametros}
+\end{figure}
 
 \section{Ejecutar y seguir el progreso}
 El flujo se ejecuta con «Ejecutar flujo» o con F5. Cada nodo muestra su estado y su progreso, con el tiempo restante estimado. La ejecución se cancela con Esc: la operación en curso se interrumpe a mitad de paso y el botón muestra «Deteniendo» hasta que termina. Solo se vuelve a calcular lo que ha cambiado.
@@ -31,9 +50,26 @@ Al terminar, los paneles inferiores muestran:
   \item las matrices de confusión;
   \item el registro de la ejecución.
 \end{itemize}
-Con doble clic en el nodo \textbf{Resultados} se abre el informe completo. El nodo Resultados también puede exportar el informe a JSON (completo, con predicciones por muestra) o a CSV (métricas y referencias, en formato de Excel en español).
+Las figuras~\ref{fig:ui-resultados} y~\ref{fig:ui-metricas} muestran estos paneles tras ejecutar la plantilla.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/screenshots/resultados.png}
+  \caption{Resultados de la plantilla: accuracy por partición frente a las referencias y curvas de entrenamiento}
+  \label{fig:ui-resultados}
+\end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/screenshots/metricas-y-matriz.png}
+  \caption{Tabla de métricas y matrices de confusión}
+  \label{fig:ui-metricas}
+\end{figure}
+Con doble clic en el nodo \textbf{Resultados} se abre el informe completo. El nodo Resultados también puede exportar el informe a JSON (completo, con predicciones por muestra) o a CSV (métricas y referencias, en formato de Excel en español). La figura~\ref{fig:ui-informe} muestra el informe completo.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/screenshots/informe-completo.png}
+  \caption{Informe completo del nodo Resultados}
+  \label{fig:ui-informe}
+\end{figure}
 
 \section{Varios proyectos}
 Cada proyecto se abre en una pestaña. El menú contextual de las pestañas permite cerrar una, las demás o todas. Antes de cerrar un proyecto con cambios sin guardar, la aplicación pregunta. Los proyectos se guardan como archivos \texttt{.qmlflow}.
-
-\pending{Añadir capturas de pantalla de cada paso.}
