@@ -79,3 +79,39 @@ Los archivos de trabajos se generan con `experiments/make_variational_jobs.py`, 
 - **Alcance:** solo simulación exacta; sin shots, ruido ni QPU.
 - **Número de parámetros:** las arquitecturas difieren en él (8, 12 y 42), y por eso también en su capacidad y en su coste. Esta fase compara los modelos tal como están definidos; no aísla el efecto del pooling del efecto del número de parámetros.
 - **Potencia estadística:** Wilcoxon con n = 10 tiene una p mínima de 0,002.
+
+## Registro de ejecución (escrito durante la ejecución)
+
+### Ajuste de Adam: resultado y selección
+
+Mejor pérdida de validation (MSE), media de 3 semillas por codificación; Breast Cancer, partición 42, 60 pasos, sin test (`test.evaluated = false` en los 54 JSON).
+
+| Arquitectura | `--adam-lr` | Entrenamientos | Angular | Fase | Media |
+|---|---|---|---|---|---|
+| `v1-param-pool` | 0,05 | 6 | 0,4039 | 0,3801 | 0,3920 |
+| `v1-param-pool` | 0,1 | 6 | 0,4095 | 0,3541 | 0,3818 |
+| `v1-param-pool` | **0,2** | 6 | 0,4063 | 0,2809 | **0,3436** |
+| `v1-param-pool` | 0,4 | 6 | 0,4060 | 0,3145 | 0,3603 |
+| `qibo` | 0,05 | 6 | 0,4405 | 0,3756 | 0,4081 |
+| `qibo` | 0,1 | 6 | 0,4316 | 0,3209 | 0,3762 |
+| `qibo` | 0,2 | 6 | 0,4212 | 0,3210 | 0,3711 |
+| `qibo` | 0,4 | 6 | 0,3911 | 0,2923 | 0,3417 |
+| `qibo` | **0,8** | 6 | 0,3834 | 0,2978 | **0,3406** |
+
+- **`v1-param-pool`: 0,2.** Ganó en el borde de la rejilla inicial; la ampliación a 0,4 fue peor, así que el óptimo es interior.
+- **`qibo`: 0,8.** Ganó 0,2 en la rejilla inicial, 0,4 en la primera ampliación y 0,8 en la segunda. Con el máximo de dos ampliaciones alcanzado, se aplica la regla y se elige 0,8, aunque sigue en el borde. La diferencia con 0,4 es pequeña (0,3406 frente a 0,3417).
+- **Comprobación:** los JSON del bloque principal registran `learning_rate` 0,2 (`v1-param-pool`) y 0,8 (`qibo`). Las líneas de `jobs/` llevan `--adam-lr` dos veces (el valor por defecto que escribe `make_variational_jobs` y, después, el elegido); `argparse` toma el último.
+
+### Desviaciones respecto al plan de carpetas
+
+- **Ampliaciones del ajuste de `qibo`** (`tuning/qibo/adam-lr0.4/` y `adam-lr0.8/`): una invocación por semilla de inicialización (`seed101/`, `seed102/`, `seed103/`), para repartir el coste entre procesos. La configuración de cada entrenamiento no cambia.
+- **Bloque principal de `qibo`**: una invocación por semilla de inicialización, en `primary-adam/qibo/init<semilla>/<dataset>/ds<semilla>/adam-<codificación>/` (320 invocaciones de un entrenamiento, `jobs/primary-adam-qibo.txt`). El análisis agrupa por la condición registrada en cada JSON, no por la carpeta.
+- **Paralelismo:** los trabajos se lanzaron con varios procesos de un hilo a la vez; para `qibo` se añadió un segundo lanzador que recorre la misma lista en orden inverso. El benchmark se niega a escribir en una carpeta existente, así que ninguna invocación se ejecuta dos veces. Solo cambia el tiempo de pared, que es descriptivo.
+
+### Procedencia
+
+El pre-registro se confirmó en `92be3ca`. Mientras se ejecutaba la fase se confirmaron cambios en `memory/` y documentación (`c65ec3b` y siguientes), por lo que los manifiestos registran revisiones y hashes de diff distintos. `git diff 92be3ca <revisión> -- src experiments tests packaging requirements.txt` está vacío para todas ellas: el código que ejecuta la fase es el mismo. Ningún manifiesto registra código Python sin seguimiento (`untracked_code_sha256` vacío).
+
+### Reproducibilidad de `v1`
+
+La invocación `reproduce-v1/breast-cancer/ds1/adam-angle/` (8 entrenamientos) coincide exactamente con la de la fase C en historial, pesos, checkpoint y test. La única diferencia es el campo nuevo `condition.architecture = "v1"`, que la fase C no registraba.
