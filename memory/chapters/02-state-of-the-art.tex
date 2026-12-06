@@ -1,22 +1,84 @@
 \chapter{Estado del arte y fundamentos}
 
+Este capítulo resume los conceptos en los que se apoya la plataforma. No pretende ser una introducción completa a cada campo, sino fijar la terminología y las referencias que se usan en el resto de la memoria.
+
 \section{Aprendizaje automático}
-\pending{Introducir clasificación supervisada, entrenamiento, validación, métricas y modelos de referencia.}
+En la clasificación supervisada se dispone de ejemplos $(\mathbf{x}_i, y_i)$, con $\mathbf{x}_i$ un vector de características y $y_i$ una etiqueta, y se busca una función $f_{\boldsymbol\theta}$ que prediga la etiqueta de ejemplos nuevos. Los parámetros $\boldsymbol\theta$ se ajustan minimizando una función de pérdida sobre los datos de entrenamiento, normalmente con métodos de gradiente. Entre ellos, Adam~\cite{kingma2015adam} adapta el tamaño del paso de cada parámetro a partir de estimaciones de los dos primeros momentos del gradiente.
+
+Para estimar el rendimiento de un modelo en datos no vistos, los ejemplos se reparten en tres particiones: \emph{train}, para ajustar los parámetros; \emph{validation}, para elegir hiperparámetros y el momento de parar; y \emph{test}, que solo se usa una vez para estimar el rendimiento final. Cualquier uso de validation o test durante el ajuste, incluido el cálculo de una normalización o de un PCA con todos los datos, es una fuga de información que sesga la estimación al alza.
+
+Comparar dos clasificadores exige tener en cuenta la variabilidad de la estimación: un mismo modelo da resultados distintos según la partición y la inicialización. Dietterich~\cite{dietterich1998tests} analiza los errores de tipo I de varias pruebas habituales para esta comparación. Cuando las diferencias se miden de forma pareada sobre varias repeticiones, la prueba de rangos con signo de Wilcoxon~\cite{wilcoxon1945} no asume normalidad, y el procedimiento de Holm~\cite{holm1979} controla la probabilidad de algún falso positivo cuando se hacen varias comparaciones. Por último, un resultado solo es informativo frente a referencias razonables: en este trabajo, la clase mayoritaria y una regresión logística ajustada sobre las mismas características~\cite{pedregosa2011sklearn}.
+
+Los conjuntos de datos usados son dos clásicos de la clasificación: Iris~\cite{fisher1936iris}, del que se toma el problema binario entre dos especies, y Breast Cancer Wisconsin~\cite{street1993breast}, con 30 características derivadas de imágenes de núcleos celulares.
 
 \section{Computación cuántica}
-\pending{Presentar qubits, estados, puertas, circuitos, medición y simulación.}
+El qubit es la unidad de información cuántica. Su estado es un vector unitario de un espacio de Hilbert de dimensión 2, $\lvert\psi\rangle = \alpha\lvert 0\rangle + \beta\lvert 1\rangle$, y el de $n$ qubits vive en un espacio de dimensión $2^n$~\cite{nielsen2010quantum}. Las puertas cuánticas son transformaciones unitarias: las de un qubit, como las rotaciones $R_X(\theta)$, $R_Y(\theta)$ y $R_Z(\theta)$ o la puerta de Hadamard $H$, y las de dos qubits, como CNOT o CZ, que pueden generar entrelazamiento. Un circuito es una secuencia de puertas seguida de medidas.
+
+Medir un qubit en la base computacional da 0 o 1 con probabilidades $\lvert\alpha\rvert^2$ y $\lvert\beta\rvert^2$. Por eso, en un dispositivo real, el valor esperado de un observable como $Z$ se estima repitiendo el circuito muchas veces (\emph{shots}), con un error estadístico que decrece como $1/\sqrt{\text{shots}}$. A ese error se suma el ruido del dispositivo: errores en las puertas, decoherencia y errores de lectura. Un estado con ruido se describe con una matriz de densidad, y el ruido con canales cuánticos, como el depolarizante~\cite{nielsen2010quantum}.
+
+En la etapa NISQ~\cite{preskill2018nisq} los dispositivos tienen pocos qubits, conectividad limitada entre ellos y un conjunto reducido de puertas nativas. Un circuito escrito en términos lógicos debe \emph{transpilarse} antes de ejecutarse: asignar qubits lógicos a físicos, insertar puertas SWAP cuando dos qubits que interactúan no están acoplados y descomponer cada puerta en las nativas. Con pocos qubits, el circuito puede simularse exactamente en un ordenador clásico, porque su coste crece exponencialmente con el número de qubits pero es pequeño para cuatro.
 
 \section{Quantum Machine Learning}
-\pending{Definir QML, modelos variacionales, codificación de datos y optimización híbrida.}
+El QML estudia el uso de procesadores cuánticos en tareas de aprendizaje~\cite{schuld2015introduction,biamonte2017qml}. En la etapa NISQ, la aproximación más extendida son los modelos variacionales, o circuitos parametrizados~\cite{benedetti2019pqc,cerezo2021vqa}, que siguen tres pasos:
+\begin{enumerate}
+  \item una \emph{codificación} carga las características $\mathbf{x}$ en el estado de los qubits, por ejemplo como ángulos de rotación;
+  \item un circuito con parámetros entrenables $\boldsymbol\theta$, el \emph{ansatz}, transforma ese estado;
+  \item la medida de un observable da la salida del modelo, por ejemplo $f_{\boldsymbol\theta}(\mathbf{x}) = \langle Z\rangle \in [-1, 1]$, cuyo signo es la clase predicha.
+\end{enumerate}
+
+Un optimizador clásico ajusta $\boldsymbol\theta$ minimizando una pérdida calculada a partir de las salidas medidas~\cite{mitarai2018qcl}. Así se reparte el trabajo: el procesador cuántico evalúa el circuito y el ordenador clásico controla el entrenamiento. Havlíček et al.~\cite{havlicek2019feature} ejecutaron clasificadores de este tipo en un procesador superconductor.
+
+La \textbf{codificación} determina qué funciones puede representar el modelo. Con rotaciones de un solo ángulo por característica, la salida es una serie de Fourier de pocas frecuencias en cada característica; repetir la codificación amplía ese espectro~\cite{schuld2021encoding,perezsalinas2020reuploading}. La plataforma ofrece dos codificaciones de una sola capa: angular, $R_Y(\pi x)$, y por fase, $H$ seguida de $R_Z(2\pi x)$.
+
+Para el \textbf{gradiente}, en las puertas de la forma $e^{-i\theta P/2}$, con $P$ un producto de matrices de Pauli, la regla de \emph{parameter-shift} da la derivada exacta del valor esperado evaluando el mismo circuito con el ángulo desplazado $\pm\pi/2$~\cite{mitarai2018qcl,schuld2019gradients}. Cada derivada cuesta dos circuitos por aparición del parámetro, lo que hace del gradiente el coste dominante del entrenamiento. Hay dos alternativas que evitan calcularlo completo:
+\begin{itemize}
+  \item SPSA~\cite{spall1992spsa} estima el gradiente con dos evaluaciones, perturbando todos los parámetros a la vez;
+  \item los optimizadores secuenciales, como Rotosolve~\cite{ostaszewski2021rotosolve} o NFT~\cite{nakanishi2020nft}, aprovechan que, con los demás parámetros fijos, la salida es una función sinusoidal de cada parámetro, y fijan cada uno en su mínimo a partir de unas pocas evaluaciones.
+\end{itemize}
+
+Una dificultad conocida es la aparición de \emph{barren plateaus}: en muchos circuitos parametrizados aleatorios, la varianza del gradiente decae exponencialmente con el número de qubits~\cite{mcclean2018barren}, lo que dificulta el entrenamiento a gran escala.
 
 \section{Redes neuronales convolucionales cuánticas}
-\pending{Explicar convolución, pooling, observables y entrenamiento de una QCNN.}
+Las QCNN~\cite{cong2019qcnn} trasladan a los circuitos la estructura de las redes convolucionales clásicas:
+\begin{itemize}
+  \item una capa de \emph{convolución} aplica la misma operación parametrizada de dos qubits a parejas de qubits vecinos, de modo que los parámetros se comparten dentro de la capa;
+  \item una capa de \emph{pooling} reduce el número de qubits activos: una operación, que puede estar controlada por el qubit descartado, transfiere parte de su información al que sobrevive, y el descartado deja de usarse.
+\end{itemize}
+Tras alternar convolución y pooling hasta que queda un qubit, se mide un observable sobre él. El número de parámetros crece de forma logarítmica con el número de qubits, y Pesah et al. demostraron que estas arquitecturas no sufren \emph{barren plateaus}~\cite{pesah2021barren}, lo que las hace atractivas como modelo entrenable.
+
+Cong et al. propusieron las QCNN para reconocer fases cuánticas a partir de estados cuánticos~\cite{cong2019qcnn}. Hur et al.~\cite{hur2022qcnn} las aplicaron a la clasificación de datos clásicos y compararon varias elecciones de bloque convolucional y de codificación. Qibo incluye una implementación de QCNN, \texttt{qibo.models.QuantumCNN}, en la que se basa una de las arquitecturas de este trabajo. Las tres arquitecturas de la plataforma se describen en el capítulo~5.
 
 \section{Ejecución reproducible de experimentos}
-\pending{Revisar semillas, configuraciones, particiones, métricas, persistencia y trazabilidad.}
+Un resultado computacional es reproducible si otra persona puede obtenerlo de nuevo con el mismo código, los mismos datos y la misma configuración. Sandve et al.~\cite{sandve2013rules} resumen las prácticas que lo hacen posible:
+\begin{itemize}
+  \item registrar cómo se obtuvo cada resultado;
+  \item evitar los pasos manuales;
+  \item fijar las versiones del software y las semillas aleatorias;
+  \item conservar los resultados intermedios y los datos en bruto de las figuras.
+\end{itemize}
+Los principios FAIR~\cite{wilkinson2016fair} plantean objetivos similares para los datos científicos: que se puedan encontrar, que sean accesibles e interoperables y que se puedan reutilizar, con metadatos ricos y una procedencia explícita.
+
+En el aprendizaje automático, la reproducibilidad exige además separar las fuentes de aleatoriedad: la partición de los datos, la inicialización de los pesos y el muestreo de la ejecución. Exige también evitar las fugas entre particiones y no reutilizar test para tomar decisiones. En los modelos cuánticos se añaden el número de shots, el modelo de ruido y, en hardware, la transpilación y la calibración del dispositivo. La plataforma aplica estas prácticas: guarda en cada resultado la configuración completa, las tres semillas, la huella criptográfica de cada partición y la revisión del código (capítulos 5 y~6).
 
 \section{Sistemas de información para experimentación científica}
-\pending{Relacionar la gestión de experimentos con arquitecturas de sistemas de información y necesidades de usuario.}
+Un sistema de información para la experimentación debe gestionar las entidades del ciclo experimental (conjuntos de datos, configuraciones, ejecuciones, resultados y su procedencia), ofrecer una interfaz adecuada a sus usuarios y garantizar la integridad de lo que almacena. En el ámbito del QML los usuarios típicos son investigadores y estudiantes, con perfiles distintos:
+\begin{itemize}
+  \item quien explora necesita montar y modificar experimentos de forma rápida y visual;
+  \item quien confirma necesita ejecutar diseños sistemáticos por lotes, con trazabilidad completa.
+\end{itemize}
+
+La plataforma atiende a ambos perfiles con un mismo núcleo:
+\begin{itemize}
+  \item una aplicación de escritorio basada en flujos de nodos, organizada con el patrón Modelo-Vista-Controlador;
+  \item scripts de línea de órdenes que pueden ejecutarse en un clúster.
+\end{itemize}
+Su análisis de requisitos se presenta en el capítulo~\ref{chap:analisis}.
 
 \section{Tecnologías y alternativas}
-\pending{Justificar Qibo, Python, PyTorch, el framework de backend, el framework de frontend y la solución de persistencia.}
+\begin{itemize}
+  \item \textbf{Qibo}~\cite{efthymiou2022qibo}: es el framework cuántico de la plataforma. Es de código abierto, ofrece simulación de vectores de estado y de matrices de densidad, y Qililab, la biblioteca con la que se ejecutan circuitos en el hardware cuántico del BSC, recibe circuitos de Qibo. Usarlo desde el principio reduce la distancia entre la simulación local y la ejecución en ese hardware. Qibo construye los circuitos de referencia y sirve para validar el simulador propio de la plataforma.
+  \item \textbf{Python y su ecosistema científico:} NumPy~\cite{harris2020numpy} implementa el simulador vectorizado y las métricas, SciPy~\cite{virtanen2020scipy} las pruebas estadísticas, scikit-learn~\cite{pedregosa2011sklearn} los conjuntos de datos, el preprocesado y la regresión logística de referencia, y Matplotlib~\cite{hunter2007matplotlib} las gráficas.
+  \item \textbf{PyTorch}~\cite{paszke2019pytorch}: se usó en la primera versión híbrida del modelo, en la que gestionaba los pesos y el optimizador. La línea variacional actual no lo necesita, y se conserva solo para reproducir aquellos resultados.
+  \item \textbf{Interfaz:} es una aplicación de escritorio con PySide6, la interfaz oficial de Qt para Python. Una aplicación de escritorio ejecuta los experimentos en el equipo del usuario, sin servidor ni gestión de usuarios, que quedan fuera del alcance, y puede distribuirse como un ejecutable autónomo.
+  \item \textbf{Persistencia:} documentos JSON. Los flujos se guardan como archivos \texttt{.qmlflow}, y los resultados como un manifiesto por lote más un archivo por entrenamiento. Es un formato legible, versionable con Git y fácil de analizar, suficiente para el volumen de datos del proyecto; una base de datos añadiría complejidad sin una necesidad clara de consultas concurrentes.
+\end{itemize}
