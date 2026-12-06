@@ -19,6 +19,31 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{bookmark}
 \usepackage{fancyhdr}
+\usepackage{tikz}
+% babel: makes TikZ arrows work with the Spanish shorthands for < and >.
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,backgrounds,calc,babel}
+\tikzset{
+  diag/.style={font=\small, >={Stealth[length=2mm]}},
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt, fill=white},
+  core/.style={box, fill=gray!8},
+  ext/.style={box, dashed},
+  group/.style={draw, rounded corners=4pt, inner sep=7pt, fill=gray!3},
+  grouplabel/.style={font=\small\bfseries, anchor=north west, inner sep=3pt},
+  lgroup/.style={group, inner ysep=16pt},
+  usecase/.style={draw, ellipse, align=center, inner sep=1pt, minimum height=7mm, font=\footnotesize},
+  dep/.style={->, thick},
+  weak/.style={->, dashed},
+  umlclass/.style={draw, rectangle split, rectangle split parts=2, align=left,
+    font=\footnotesize, inner sep=3pt, fill=white, text width=#1},
+  umlclass/.default=4.2cm,
+}
+\newcommand{\umlactor}[3]{% name, position, label
+  \begin{scope}[shift={#2}]
+    \draw (0,0.55) circle (0.15);
+    \draw (0,0.4) -- (0,0.05) (-0.25,0.3) -- (0.25,0.3) (0,0.05) -- (-0.18,-0.25) (0,0.05) -- (0.18,-0.25);
+    \node[font=\footnotesize, align=center, below] (#1) at (0,-0.25) {#3};
+    \coordinate (#1-c) at (0,0.2);
+  \end{scope}}
 
 \onehalfspacing
 \setlist{itemsep=0.25em,topsep=0.35em}

@@ -1,0 +1,38 @@
+% Modelo de datos (capítulo 5): el proyecto persistido (.qmlflow), los tipos que
+% circulan por los puertos y los artefactos de los experimentos sistemáticos.
+\begin{tikzpicture}[diag, node distance=6mm and 8mm]
+  % Proyecto
+  \node[umlclass=4.5cm] (wf) {\textbf{Workflow} \nodepart{second} name, description\\nodes, links};
+  \node[umlclass=4.5cm, below left=10mm and -12mm of wf] (ni) {\textbf{NodeInstance} \nodepart{second} node\_id, type\_id\\params, position, title};
+  \node[umlclass=4.5cm, below right=10mm and -12mm of wf] (ln) {\textbf{Link} \nodepart{second} link\_id\\source\_node, source\_port\\target\_node, target\_port};
+  \node[umlclass=4.5cm, below=10mm of ni] (nt) {\textbf{NodeType} (registro) \nodepart{second} type\_id, inputs, outputs\\esquema de \textbf{Param}};
+  \draw (wf.south) ++(-0.4,0) |- ++(0,-0.3) -| (ni.north) node[pos=0.95, left, font=\scriptsize]{0..*};
+  \draw (wf.south) ++(0.4,0) |- ++(0,-0.3) -| (ln.north) node[pos=0.95, right, font=\scriptsize]{0..*};
+  \draw[->] (ni) -- node[right, font=\scriptsize]{\texttt{type\_id}} (nt);
+  \draw[->, dashed] (ln.south) |- node[pos=0.25, left, font=\scriptsize]{conecta puertos de} (nt.east);
+  \begin{scope}[on background layer]
+    \node[lgroup, fit=(wf)(ni)(ln)(nt), label={[grouplabel]north west:Proyecto (\texttt{.qmlflow})}] (gproj) {};
+  \end{scope}
+
+  % Tipos de los puertos
+  \node[umlclass=4.6cm, right=16mm of ln.north east, anchor=north west, yshift=12mm] (ds) {\textbf{Dataset} \nodepart{second} name, features, labels\\feature\_names, class\_names};
+  \node[umlclass=4.6cm, below=of ds] (sp) {\textbf{Splits} \nodepart{second} train, validation, test\\(etiquetas $\pm1$), huellas};
+  \node[umlclass=4.6cm, below=of sp] (tr) {\textbf{TrainingResult} \nodepart{second} hiperparámetros, history\\checkpoint, predicciones, coste};
+  \node[umlclass=4.6cm, below=of tr] (er) {\textbf{EvaluationReport} \nodepart{second} métricas, baselines, curvas\\confusión, configuración};
+  \draw[->] (ds) -- node[right, font=\scriptsize]{partición y preprocesado} (sp);
+  \draw[->] (sp) -- node[right, font=\scriptsize]{entrenamiento} (tr);
+  \draw[->] (tr) -- node[right, font=\scriptsize]{nodo de evaluación} (er);
+  \begin{scope}[on background layer]
+    \node[lgroup, fit=(ds)(er), label={[grouplabel]north west:Datos en los puertos (memoria)}] (gport) {};
+  \end{scope}
+  \node[box, below=6mm of er, text width=4.6cm] (rep) {Informe exportado\\JSON y CSV};
+  \draw[->] (er) -- (rep);
+
+  % Experimentos sistemáticos
+  \node[umlclass=5.8cm, below=14mm of nt.south west, anchor=north west] (man) {\textbf{manifest.json} (una invocación) \nodepart{second} provenance (revisión Git, hash del diff,\\versiones), configuration, dataset\\(huellas), baselines, runs, status};
+  \node[umlclass=5.8cm, right=8mm of man] (run) {\textbf{run-*.json} (un entrenamiento) \nodepart{second} condition, seeds (datos, inicialización,\\ejecución), hyperparameters,\\training (history, checkpoint), test};
+  \draw (man) -- node[above, font=\scriptsize]{1..*} (run);
+  \begin{scope}[on background layer]
+    \node[lgroup, fit=(man)(run), label={[grouplabel]north west:Experimentos sistemáticos (\texttt{results/})}] {};
+  \end{scope}
+\end{tikzpicture}

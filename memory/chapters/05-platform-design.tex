@@ -18,7 +18,13 @@ La plataforma se organiza en dos bloques:
   \item \textbf{Aplicación QML Workbench} (\texttt{src/workbench/}): una aplicación de escritorio con PySide6, basada en flujos de nodos y organizada como MVC. No hay servidor web ni API remota: la persistencia son archivos JSON (proyectos \texttt{.qmlflow} e informes) y CSV.
 \end{itemize}
 Los scripts de experimentación, la ventana y la ejecución de flujos sin interfaz (módulo \texttt{src.workbench.run}) son tres clientes del mismo núcleo.
-\placeholderfigure{Arquitectura general de la plataforma}{6cm}
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{figures/diagrams/architecture}}
+  \caption{Arquitectura general de la plataforma. Las líneas discontinuas indican persistencia en archivos o componentes preparados que no se han ejecutado.}
+  \label{fig:arquitectura}
+\end{figure}
+
 
 \section{Diseño de la vista (QML Workbench)}
 La vista (\texttt{src/workbench/view/}) se compone de:
@@ -105,9 +111,16 @@ Las tres se describen como programas de puertas, a partir de los cuales se deriv
   \item \textbf{Procedencia:} se conservan la revisión de Git, el estado y el hash del árbol de trabajo, las versiones de las bibliotecas, el comando, la configuración completa y las huellas SHA-256 de cada partición.
   \item \textbf{Semillas:} la de datos, la de inicialización y la de ejecución se registran por separado.
 \end{itemize}
-\placeholderfigure{Modelo de datos de la plataforma}{6cm}
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{figures/diagrams/data-model}}
+  \caption{Modelo de datos: el proyecto persistido, los tipos que circulan por los puertos y los archivos de los experimentos sistemáticos}
+  \label{fig:modelo-datos}
+\end{figure}
+
 
 \section{Diseño de extensibilidad}
+\label{sec:extensibilidad}
 \begin{itemize}
   \item \textbf{Algoritmo nuevo:} se registra con \texttt{@register\_algorithm}. Declara su esquema de hiperparámetros, su método \texttt{fit} (que solo recibe train y validation) y, si se desea, \texttt{estimate\_runtime}. Aparece en el desplegable del nodo QML con su formulario.
   \item \textbf{Nodo nuevo:} se registra con \texttt{@register\_node} y declara sus puertos y parámetros.

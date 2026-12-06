@@ -1,0 +1,27 @@
+% Despliegue (anexo E). Lo discontinuo está preparado pero no se ha ejecutado:
+% no hay acceso al BSC registrado en el repositorio.
+\begin{tikzpicture}[diag, node distance=5mm and 6mm,
+    device/.style={draw, thick, fill=gray!3, inner sep=8pt, rounded corners=1pt},
+    devlabel/.style={font=\small\bfseries, anchor=south west}]
+  % Equipo local
+  \node[box, text width=4.2cm] (exe) {\textbf{QML Workbench.exe}\\(PyInstaller, sin Python instalado)};
+  \node[box, text width=4.2cm, below=of exe] (env) {\textbf{Entorno Python}\\\texttt{qml\_env} (3.14) o \texttt{.venv-py310}\\Workbench, \texttt{experiments/}, pruebas};
+  \node[box, text width=4.2cm, right=10mm of exe, yshift=-6mm] (fs) {\textbf{Sistema de archivos}\\proyectos \texttt{.qmlflow}\\informes JSON y CSV\\\texttt{results/} (manifiestos y runs)};
+  \draw[weak, <->] (exe.east) -- (fs.west);
+  \draw[weak, <->] (env.east) -- (fs.west);
+  \begin{scope}[on background layer]
+    \node[device, fit=(exe)(env)(fs)] (pc) {};
+  \end{scope}
+  \node[devlabel] at (pc.north west) {Equipo del usuario (Windows~11, CPU)};
+
+  % BSC
+  \node[ext, text width=4.2cm, below=22mm of env] (gpp) {\textbf{MN5-GPP}\\trabajos Slurm (\texttt{slurm/})\\simulación por lotes};
+  \node[ext, text width=4.2cm, right=10mm of gpp] (ona) {\textbf{MareNostrum5-Ona}\\Qililab (\texttt{qililab\_adapter})\\inferencia en la QPU};
+  \begin{scope}[on background layer]
+    \node[device, dashed, fit=(gpp)(ona)] (bsc) {};
+  \end{scope}
+  \node[devlabel, anchor=north west] at (bsc.south west) {Barcelona Supercomputing Center (preparado, sin ejecutar)};
+
+  \draw[weak] (env.south) -- node[right, font=\footnotesize, align=left]{código y trabajos\\(\texttt{make\_variational\_jobs})} (bsc.north -| env.south);
+  \draw[weak, <-] (fs.south) -- node[right, font=\footnotesize, align=left]{JSON de resultados} (bsc.north -| fs.south);
+\end{tikzpicture}

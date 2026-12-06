@@ -1,16 +1,37 @@
 \chapter{Diagramas de la solución}
 
 \section{Casos de uso}
-\placeholderfigure{Diagrama completo de casos de uso}{6cm}
+El diagrama completo de casos de uso es la figura~\ref{fig:casos-uso} del capítulo~\ref{chap:analisis}.
 
 \section{Componentes}
-\placeholderfigure{Diagrama de componentes}{6cm}
+La figura~\ref{fig:componentes} detalla los paquetes de la aplicación y los módulos del núcleo que usa. Solo la vista importa Qt; el controlador entrega sus eventos a la vista a través de un despachador que los ejecuta en el hilo de la interfaz.
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{figures/diagrams/components}}
+  \caption{Componentes de la QML Workbench y módulos del núcleo experimental que utiliza}
+  \label{fig:componentes}
+\end{figure}
+
 
 \section{Secuencia}
-\placeholderfigure{Secuencia de ejecución de un experimento}{6cm}
+La figura~\ref{fig:secuencia} muestra la ejecución de un flujo desde la interfaz. El motor recorre los nodos en orden topológico y reutiliza las salidas en caché cuya firma (tipo, parámetros y firmas de los nodos anteriores) no ha cambiado.
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{figures/diagrams/sequence}}
+  \caption{Secuencia de ejecución de un flujo. Las flechas discontinuas son eventos o valores devueltos.}
+  \label{fig:secuencia}
+\end{figure}
+
 
 \section{Modelo de datos}
-\placeholderfigure{Modelo de datos}{6cm}
+El modelo de datos es la figura~\ref{fig:modelo-datos} del capítulo~\ref{chap:diseno}.
 
 \section{Despliegue}
-\placeholderfigure{Diagrama de despliegue}{6cm}
+La figura~\ref{fig:despliegue} muestra dónde se ejecuta cada parte. La parte del Barcelona Supercomputing Center está preparada (trabajos, adaptador y estimaciones), pero no se ha ejecutado.
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{figures/diagrams/deployment}}
+  \caption{Despliegue de la plataforma}
+  \label{fig:despliegue}
+\end{figure}
+

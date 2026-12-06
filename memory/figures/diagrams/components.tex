@@ -1,0 +1,49 @@
+% Componentes de la QML Workbench y módulos del núcleo que usa (anexo E).
+% Solo la vista importa Qt; el modelo y el controlador no.
+\begin{tikzpicture}[diag, node distance=4mm and 4mm]
+  % Vista
+  \node[box, text width=2.9cm] (mw) {\texttt{main\_window}};
+  \node[box, text width=2.9cm, right=of mw] (canvas) {\texttt{canvas}};
+  \node[box, text width=2.9cm, right=of canvas] (panels) {\texttt{panels}};
+  \node[box, text width=2.9cm, right=of panels] (results) {\texttt{results\_view}};
+  \begin{scope}[on background layer]
+    \node[lgroup, fit=(mw)(results), label={[grouplabel]north west:Vista \texttt{view/} (PySide6)}] (gview) {};
+  \end{scope}
+
+  % Controlador
+  \node[box, text width=4.4cm, below=20mm of canvas, xshift=-1.4cm] (wsc) {\texttt{WorkspaceController}\\proyectos abiertos};
+  \node[box, text width=4.4cm, right=8mm of wsc] (wfc) {\texttt{WorkflowController}\\un proyecto: edición, ejecución\\y estimación en hilos};
+  \begin{scope}[on background layer]
+    \node[lgroup, fit=(wsc)(wfc), label={[grouplabel]north west:Controlador \texttt{controller/}}] (gctrl) {};
+  \end{scope}
+
+  % Modelo
+  \node[box, text width=2.9cm, minimum height=17mm, below=20mm of wsc.south west, anchor=north west, xshift=-1.2cm] (wf) {\texttt{Workflow}\\nodos y enlaces};
+  \node[box, text width=2.9cm, minimum height=17mm, right=of wf] (engine) {\texttt{Engine}\\orden, caché,\\cancelación};
+  \node[box, text width=2.9cm, minimum height=17mm, right=of engine] (nodes) {Nodos\\\texttt{dataset}, \texttt{qml},\\\texttt{evaluation}, \texttt{results}};
+  \node[box, text width=2.9cm, minimum height=17mm, right=of nodes] (algos) {Algoritmos\\\texttt{qcnn}};
+  \node[box, text width=2.9cm, below=of wf] (params) {\texttt{parameters}\\esquemas};
+  \node[box, text width=2.9cm, right=of params] (prep) {\texttt{preprocessing}\\ajuste en train};
+  \node[box, text width=2.9cm, right=of prep] (tmpl) {\texttt{templates}\\\texttt{*.qmlflow}};
+  \node[box, text width=2.9cm, right=of tmpl] (data) {\texttt{data}\\tipos de los puertos};
+  \begin{scope}[on background layer]
+    \node[lgroup, fit=(wf)(algos)(params)(data), label={[grouplabel]north west:Modelo \texttt{model/} (sin Qt)}] (gmodel) {};
+  \end{scope}
+
+  % Núcleo
+  \node[core, text width=4.3cm, below=18mm of params.south west, anchor=north west] (c1) {\texttt{datasets}, \texttt{metrics},\\\texttt{classical\_baseline}};
+  \node[core, text width=4.3cm, right=of c1] (c2) {\texttt{qcnn\_architectures},\\\texttt{fast\_qcnn}, \texttt{qcnn\_engine}};
+  \node[core, text width=4.3cm, right=of c2] (c3) {\texttt{variational\_training},\\\texttt{runtime\_estimation}};
+  \begin{scope}[on background layer]
+    \node[lgroup, fit=(c1)(c3), label={[grouplabel]north west:Núcleo experimental \texttt{src/}}] (gcore) {};
+  \end{scope}
+
+  \draw[dep] ($(gview.south -| wsc.east)+(0.2,0)$) -- node[left, font=\footnotesize]{llamadas} ($(gctrl.north -| wsc.east)+(0.2,0)$);
+  \draw[weak] (gctrl.north -| wfc.north) -- node[right, font=\footnotesize]{eventos (despachador Qt)} (gview.south -| wfc.north);
+  \draw[dep] (wsc) -- (wfc);
+  \draw[dep] (gctrl.south -| engine.north) -- node[right, font=\footnotesize]{edita el flujo y ejecuta el motor} (gmodel.north -| engine.north);
+  \draw[dep] (engine) -- (nodes);
+  \draw[dep] (nodes) -- (algos);
+  \foreach \c in {c2,c3} \draw[dep] (gmodel.south -| \c.north) -- (gcore.north -| \c.north);
+  \draw[dep] ($(gmodel.south -| c1.east)+(-0.5,0)$) -- ($(gcore.north -| c1.east)+(-0.5,0)$);
+\end{tikzpicture}

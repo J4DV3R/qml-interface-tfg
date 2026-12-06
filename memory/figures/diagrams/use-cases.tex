@@ -1,0 +1,25 @@
+% Casos de uso CU-01..CU-11 (capítulo 4). El desarrollador extiende el sistema
+% por registro y no aparece como actor de la aplicación.
+\begin{tikzpicture}[diag]
+  \foreach \id/\txt [count=\i] in {
+      01/{Crear un proyecto (plantilla o vacío)},
+      02/{Abrir, guardar y cerrar proyectos},
+      03/{Editar el flujo de nodos},
+      04/{Seleccionar el conjunto de datos},
+      05/{Configurar partición, preprocesado,\\algoritmo, optimizador y ejecución},
+      06/{Estimar el tiempo de entrenamiento},
+      07/{Ejecutar, seguir el progreso y cancelar},
+      08/{Consultar métricas, curvas y configuración},
+      09/{Exportar el informe (JSON o CSV)},
+      10/{Repetir y analizar un experimento\\sistemático (scripts)},
+      11/{Ejecutar la inferencia en hardware\\o en el simulador del dispositivo}} {
+    \node[usecase, text width=6.6cm, inner sep=0pt] (cu\id) at (0,-\i*1.45) {\textbf{CU-\id}: \txt};
+  }
+  \begin{scope}[on background layer]
+    \node[group, fit=(cu01)(cu11), inner sep=10pt, label={[font=\small\bfseries]above:Plataforma QML}] (sys) {};
+  \end{scope}
+  \umlactor{inv}{(-7.5,-8.7)}{Investigador\\o estudiante}
+  \umlactor{tut}{(7.5,-8.7)}{Tutor\\o evaluador}
+  \foreach \id in {01,02,03,04,05,06,07,08,09,10,11} \draw (inv-c) -- (cu\id.west);
+  \foreach \id in {02,07,08,10} \draw (tut-c) -- (cu\id.east);
+\end{tikzpicture}

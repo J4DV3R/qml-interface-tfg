@@ -1,0 +1,33 @@
+% Secuencia de «Ejecutar flujo» (anexo E), según WorkflowController.run y Engine.run.
+% Las flechas discontinuas hacia la vista son eventos que el despachador Qt entrega
+% en el hilo de la interfaz.
+\begin{tikzpicture}[diag, msg/.style={->, font=\footnotesize}, evt/.style={->, dashed, font=\footnotesize},
+    life/.style={draw, fill=white, font=\footnotesize, minimum width=2.1cm, minimum height=7mm, align=center}]
+  \def\bottom{-13.4}
+  \foreach \name/\x/\label in {user/0/Usuario, view/2.6/Vista, ctrl/5.2/{Workflow-\\Controller}, thread/7.8/{Hilo de\\ejecución}, engine/10.4/Engine, node/13.0/{Tipo de\\nodo}} {
+    \node[life] (\name) at (\x,0) {\label};
+    \draw[dashed, gray] (\name.south) -- (\x,\bottom);
+  }
+  \newcommand{\msg}[5][msg]{\draw[#1] (#2,#4) -- node[above, align=center]{#5} (#3,#4);}
+  \msg{0}{2.6}{-1.0}{«Ejecutar flujo»}
+  \msg{2.6}{5.2}{-1.6}{\texttt{run()}}
+  \msg{5.2}{10.4}{-2.2}{\texttt{prepare\_run()}}
+  \msg{5.2}{7.8}{-2.8}{inicia el hilo}
+  \msg[evt]{7.8}{2.6}{-3.4}{\texttt{run\_started}}
+  \msg{7.8}{10.4}{-4.0}{\texttt{run(workflow, listener)}}
+  % Bucle
+  \draw[gray] (1.7,-4.45) rectangle (14.3,-11.0);
+  \node[anchor=north west, font=\footnotesize, fill=white, draw=gray] at (1.7,-4.45) {\textbf{loop}};
+  \node[anchor=north west, font=\footnotesize, align=left] at (2.7,-4.5) {[cada nodo en orden topológico, si no está en la caché\\ni le falta una entrada ni ha fallado o cancelado su origen]};
+  \msg[evt]{10.4}{2.6}{-6.1}{\texttt{node\_started}: «Ejecutando»}
+  \msg{10.4}{13.0}{-6.8}{\texttt{run(entradas, parámetros, ctx)}}
+  \msg[evt]{13.0}{2.6}{-7.5}{\texttt{node\_progress}, \texttt{log}}
+  \msg[evt]{13.0}{10.4}{-8.2}{salidas}
+  \draw[->, font=\footnotesize] (10.4,-8.7) -- ++(0.6,0) -- ++(0,-0.5) node[right, align=left]{guarda en la caché\\con su firma} -- (10.4,-9.2);
+  \msg[evt]{10.4}{2.6}{-10.2}{\texttt{node\_finished}: «Hecho», «Error» o «Cancelado»}
+  \msg[evt]{10.4}{7.8}{-11.6}{estados finales}
+  \msg[evt]{7.8}{2.6}{-12.2}{\texttt{run\_finished}}
+  % Cancelación
+  \node[draw, gray, font=\footnotesize, align=left, text width=13.6cm, anchor=north west] at (-0.6,\bottom-0.3)
+    {\textbf{Cancelar}: la vista llama a \texttt{cancel()}; el motor marca la cancelación, el nodo la comprueba entre pasos y los pendientes quedan «Cancelado».};
+\end{tikzpicture}

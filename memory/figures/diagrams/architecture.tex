@@ -1,0 +1,40 @@
+% Arquitectura general (capítulo 5): tres clientes del mismo núcleo experimental.
+\begin{tikzpicture}[diag, node distance=6mm and 5mm]
+  % Clientes
+  \node[box, text width=3.9cm] (scripts) {\textbf{Scripts}\\\texttt{experiments/}\\benchmark, análisis, hardware};
+  \node[box, text width=3.9cm, right=of scripts] (gui) {\textbf{QML Workbench}\\\texttt{python -m src.workbench}\\(ventana o ejecutable)};
+  \node[box, text width=3.9cm, right=of gui] (headless) {\textbf{Ejecución sin interfaz}\\\texttt{python -m}\\\texttt{src.workbench.run}};
+
+  % MVC
+  \node[box, text width=3.2cm, below=14mm of gui, xshift=-2.1cm] (view) {\textbf{Vista}\\PySide6 (Qt)};
+  \node[box, text width=3.2cm, right=of view] (ctrl) {\textbf{Controlador}\\proyectos, hilos, eventos};
+  \node[box, text width=7.6cm, below=of $(view.south)!0.5!(ctrl.south)$] (model) {\textbf{Modelo} (sin Qt)\\flujo de nodos, motor con caché, algoritmos\\registrados, preprocesado ajustado solo con train};
+  \begin{scope}[on background layer]
+    \node[group, fit=(view)(ctrl)(model), inner sep=8pt, label={[font=\small\bfseries, anchor=north east]south east:\texttt{src/workbench/} (MVC)}] (mvc) {};
+  \end{scope}
+
+  % Núcleo
+  \node[core, text width=3.7cm, below=18mm of model.south west, anchor=north west, xshift=-3.6cm] (data) {\textbf{Datos y métricas}\\\texttt{datasets}, \texttt{metrics},\\\texttt{classical\_baseline}};
+  \node[core, text width=3.7cm, right=4mm of data] (circ) {\textbf{Circuitos y simuladores}\\\texttt{qcnn\_architectures},\\\texttt{fast\_qcnn}, \texttt{qcnn\_engine}};
+  \node[core, text width=3.7cm, right=4mm of circ] (train) {\textbf{Entrenamiento}\\variacional, QGD,\\legado híbrido};
+  \node[core, text width=3.7cm, right=4mm of train] (hw) {\textbf{Hardware y costes}\\transpilación, lotes,\\estimación de tiempos};
+  \begin{scope}[on background layer]
+    \node[group, fit=(data)(circ)(train)(hw), inner sep=8pt, label={[font=\small\bfseries, anchor=north west]south west:Núcleo experimental \texttt{src/*.py}}] (core) {};
+  \end{scope}
+
+  % Bibliotecas, hardware y persistencia
+  \node[box, text width=5.2cm, below=12mm of core.south, xshift=-3.0cm] (libs) {Qibo, NumPy, SciPy, scikit-learn};
+  \node[ext, text width=4.6cm, right=8mm of libs] (qpu) {Qililab y hardware del BSC\\(preparado, sin ejecutar)};
+  \node[box, text width=3.2cm, right=10mm of mvc.east, anchor=west] (files) {\textbf{Persistencia}\\\texttt{.qmlflow}, informes\\JSON y CSV, \texttt{results/}};
+
+  \draw[dep] (gui) -- (view);
+  \draw[dep] (view) -- (ctrl);
+  \draw[dep] (ctrl) -- (model);
+  \draw[dep] (headless.south) |- ($(model.east)+(0,0.15)$);
+  \draw[dep] (scripts.south) -- (scripts.south |- core.north);
+  \draw[dep] ($(model.south)+(-2.2,0)$) -- ($(model.south |- core.north)+(-2.2,0)$);
+  \draw[dep] (core.south -| libs.north) -- (libs.north);
+  \draw[weak] (core.south -| qpu.north) -- (qpu.north);
+  \draw[weak, <->] (files.west) -- (files.west -| mvc.east);
+  \draw[weak, <->] (files.south) -- (files.south |- core.north);
+\end{tikzpicture}
