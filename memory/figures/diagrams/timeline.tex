@@ -1,0 +1,30 @@
+% Cronograma real (capítulo 3), reconstruido con el historial de Git y el log técnico.
+% Día 0 = 28 de septiembre de 2026 (primer commit). 0,16 cm por día.
+\begin{tikzpicture}[diag, x=0.16cm, y=0.62cm]
+  \def\cutday{69}
+  % Eje
+  \foreach \d/\lab in {3/1 oct, 17/15 oct, 34/1 nov, 48/15 nov, 64/1 dic, 78/15 dic} {
+    \draw[gray!40] (\d,0.6) -- (\d,-9.6);
+    \node[font=\scriptsize, above] at (\d,0.6) {\lab};
+  }
+  \draw[red!70!black, thick] (\cutday,0.9) -- (\cutday,-9.6) node[below, font=\scriptsize]{6 dic};
+  % Fases: inicio, fin, fila, etiqueta, en curso (1) o no (0)
+  \foreach \s/\e/\r/\lab/\ongoing in {
+      0/33/1/{Prototipo de la QCNN}/0,
+      3/33/2/{Motor experimental y primera evaluación}/0,
+      34/48/3/{Entrenamiento sin PyTorch y ruta QGD}/0,
+      45/46/4/{Auditoría y línea variacional (fases A--C)}/0,
+      53/60/5/{Preparación para hardware}/0,
+      57/59/6/{Cono de luz y arquitecturas alternativas}/0,
+      58/61/7/{Aplicación QML Workbench}/0,
+      69/69/8/{Comparación de arquitecturas (fase D)}/1,
+      62/69/9/{Documentación: wiki, memoria y bibliografía}/1} {
+    \node[anchor=east, font=\footnotesize] at (-1,-\r) {\lab};
+    \ifnum\ongoing=1
+      \draw[pattern=north east lines, pattern color=gray] (\e,-\r-0.3) rectangle (80,-\r+0.3);
+    \fi
+    \fill[gray!60] (\s,-\r-0.3) rectangle ({max(\e,\s+0.8)},-\r+0.3);
+  }
+  \node[anchor=north west, font=\scriptsize, align=left, text width=12.6cm] at (0,-10.0)
+    {Relleno: periodo con trabajo registrado. Rayado: en curso. El piloto en hardware real (24 de noviembre) no tiene resultados en el repositorio.};
+\end{tikzpicture}
