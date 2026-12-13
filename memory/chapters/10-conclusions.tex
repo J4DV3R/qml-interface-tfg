@@ -1,10 +1,47 @@
 \chapter{Conclusiones y trabajo futuro}
 
 \section{Conclusiones generales}
-\pending{Responder al objetivo general y valorar la plataforma como sistema de información.}
+El objetivo general era una plataforma modular para experimentar con aprendizaje automático cuántico. Debía permitir configurar, ejecutar, repetir y comparar experimentos de forma reproducible, con la QCNN como primer algoritmo, y preparar la ejecución en hardware real. El objetivo se ha cumplido en lo esencial:
+\begin{itemize}
+  \item \textbf{La plataforma existe y se usa.} Un núcleo experimental, una aplicación de escritorio y unos scripts comparten el mismo código. Con ellos se han ejecutado y analizado cuatro fases experimentales, con miles de entrenamientos registrados.
+  \item \textbf{Ha cumplido su papel como sistema de información.} El mejor indicio es el ciclo de la arquitectura de la QCNN:
+  \begin{itemize}
+    \item un diagnóstico de la propia plataforma (el cono de luz) detectó que el circuito original ignoraba una característica;
+    \item la corrección se añadió como un parámetro, sin tocar las capas comunes;
+    \item su efecto se midió con un protocolo pre-registrado, sobre las mismas particiones y semillas que los resultados anteriores, y con la garantía de que esos resultados se reproducían exactamente.
+  \end{itemize}
+  Sin la trazabilidad de datos, código y resultados, ese ciclo habría sido una impresión y no una medida.
+  \item \textbf{Queda trabajo para el objetivo completo:}
+  \begin{itemize}
+    \item la ejecución en hardware real está preparada, pero sin resultados en el repositorio;
+    \item la extensibilidad está demostrada con arquitecturas, pero no con un segundo algoritmo;
+    \item la usabilidad no se ha evaluado con usuarios.
+  \end{itemize}
+\end{itemize}
 
 \section{Conclusiones sobre la QCNN}
-\pending{Sintetizar la validación, convergencia, codificaciones, ruido y comparación clásica.}
+\begin{itemize}
+  \item \textbf{Validación.} El simulador vectorizado y las tres arquitecturas coinciden con Qibo con un error menor que $10^{-10}$. Eso permite usar el simulador rápido sin perder la referencia de Qibo.
+  \item \textbf{Convergencia y optimizadores.} En la fase C, ninguna diferencia de accuracy frente a Adam es significativa tras Holm. El optimizador secuencial llega al mismo nivel con muchos menos circuitos en \texttt{v1}. En la fase D esa ventaja se reduce con más pesos, hasta desaparecer en \texttt{qibo}.
+  \item \textbf{Arquitectura.} Es el factor con más efecto de los estudiados.
+  \begin{itemize}
+    \item Corregir la cancelación de CNOT de \texttt{v1} mejora la accuracy de forma consistente en las particiones.
+    \item Un pooling parametrizado con 12 pesos recoge casi toda la mejora.
+    \item El ansatz de Qibo, con 42 pesos y unas cuatro veces más circuitos, solo añade una mejora significativa en Iris con codificación de fase.
+  \end{itemize}
+  \item \textbf{Codificaciones.}
+  \begin{itemize}
+    \item Con \texttt{v1}, la angular supera a la de fase en Breast Cancer, aunque sin significación tras Holm.
+    \item Con las arquitecturas corregidas, la codificación de fase iguala o supera a la angular en Breast Cancer, mientras que en Iris la angular sigue por delante. Por tanto, el efecto de la codificación depende del circuito y del conjunto de datos.
+  \end{itemize}
+  \item \textbf{Shots y ruido.} Con 1000 shots y con el ruido local simulado, la accuracy media cambia en pocas centésimas y sin un patrón consistente. Es una sensibilidad del simulador; no dice nada sobre un dispositivo real.
+  \item \textbf{Comparación clásica.} La QCNN supera con claridad a la clase mayoritaria, pero no a la regresión logística ajustada con las mismas cuatro características.
+  \begin{itemize}
+    \item Con las arquitecturas corregidas, la diferencia en Breast Cancer baja a centésimas o milésimas.
+    \item En Iris, \texttt{qibo} con codificación angular la iguala.
+  \end{itemize}
+  Con conjuntos de datos pequeños y cuatro qubits, estos resultados no muestran ninguna ventaja cuántica, ni pretendían hacerlo.
+\end{itemize}
 
 \section{Conclusiones sobre la plataforma}
 \begin{itemize}

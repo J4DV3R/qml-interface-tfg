@@ -158,8 +158,49 @@ Las fases A--C son válidas para ese circuito, pero deben leerse como resultados
   \label{tab:cono}
 \end{table}
 
-En la tutoría del 28 de noviembre se decidió comparar las tres arquitecturas. La comparación (fase~D) repetirá el protocolo de la fase C y su diseño se pre-registrará antes de ejecutarla.
-\pending{Resultados de la fase D, cuando se ejecute.}
+En la tutoría del 28 de noviembre se decidió comparar las tres arquitecturas. La comparación (fase~D) repite el protocolo de la fase C y su diseño se pre-registró antes de ejecutarla (\texttt{results/variational/D-architectures/README.md}).
+
+\section{Fase D: comparación de arquitecturas}
+\label{sec:faseD}
+Con la rejilla completa de la fase C, la arquitectura \texttt{qibo} habría necesitado unas 76 horas de CPU. Por eso, antes de ver ningún resultado, el diseño se limitó a dos bloques:
+\begin{itemize}
+  \item \textbf{Principal:} Adam con 100 pasos y sin parada temprana, el optimizador de referencia de la fase C.
+  \item \textbf{Secundario:} el optimizador secuencial con parada por paciencia de 10 pasos, el hallazgo más robusto de la fase C.
+\end{itemize}
+Cada bloque usa las diez particiones de la fase C por conjunto de datos, las dos codificaciones y ocho semillas de inicialización, en simulación exacta. En total son 1\,662 entrenamientos nuevos, incluidos los del ajuste.
+
+La tasa de Adam de cada arquitectura nueva se ajustó antes, sin tocar test, en la partición 42 de Breast Cancer. Se eligió 0,2 para \texttt{v1-param-pool} y 0,8 para \texttt{qibo}; este último valor quedó en el borde de la rejilla tras las dos ampliaciones permitidas.
+
+\texttt{v1} con Adam reutiliza los entrenamientos de la fase C, y hay dos comprobaciones de que son comparables:
+\begin{itemize}
+  \item una invocación reejecutada con el código actual los reproduce exactamente;
+  \item los 320 entrenamientos secuenciales de \texttt{v1} coinciden con la paciencia reconstruida desde los historiales de la fase C.
+\end{itemize}
+El análisis (\texttt{experiments/analyze\_architectures.py}) toma la partición como unidad. Aplica Wilcoxon y la corrección de Holm sobre las seis comparaciones de cada conjunto de datos y bloque, y se niega a analizar si falta algún entrenamiento. Las tablas~\ref{tab:faseD} y~\ref{tab:faseD-comparaciones} se generan desde \texttt{analysis.json}.
+
+\begin{table}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{../docs/reports/tables/tab_phaseD_summary.tex}}
+  \caption{Fase D: accuracy de test por arquitectura (media $\pm$ desviación sobre diez particiones), circuitos por entrenamiento con Adam y diferencia con la regresión logística por partición.}
+  \label{tab:faseD}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{../docs/reports/tables/tab_phaseD_comparisons.tex}}
+  \caption{Fase D: diferencias pareadas de accuracy de test entre arquitecturas, con intervalo bootstrap sobre particiones y $p$ de Wilcoxon corregida por Holm dentro de cada conjunto de datos y bloque.}
+  \label{tab:faseD-comparaciones}
+\end{table}
+
+Los resultados son:
+\begin{itemize}
+  \item \textbf{La cancelación de \texttt{v1} le cuesta accuracy.} Con Adam, \texttt{v1-param-pool} y \texttt{qibo} superan a \texttt{v1} en las ocho comparaciones, y siete siguen siendo significativas tras Holm. La mejora es mayor con la codificación de fase en Breast Cancer ($+0{,}057$ y $+0{,}063$, con las diez particiones a favor) y con la angular en Iris ($+0{,}095$ y $+0{,}097$).
+  \item \textbf{El ansatz de Qibo apenas añade.} \texttt{qibo} no difiere de \texttt{v1-param-pool} en Breast Cancer ni en Iris con codificación angular. Solo lo supera en Iris con codificación de fase ($+0{,}070$). A cambio, consume unas cuatro veces más circuitos por entrenamiento.
+  \item \textbf{La distancia a la regresión logística se reduce.} En Breast Cancer pasa de $-0{,}026$ y $-0{,}063$ con \texttt{v1} a entre $-0{,}015$ y $-0{,}001$ con las arquitecturas corregidas. Con \texttt{qibo} y codificación de fase el intervalo incluye el cero. En Iris, \texttt{qibo} con codificación angular acierta todo el test en las diez particiones, igual que la logística.
+  \item \textbf{El bloque secundario confirma el patrón.} Con el optimizador secuencial las diferencias y su significación son parecidas (tabla~\ref{tab:faseD-comparaciones}).
+  \item \textbf{El ahorro del secuencial depende del número de pesos} (observación descriptiva, no un contraste pre-registrado). El secuencial recorre todos los pesos en cada paso, así que su ventaja en circuitos frente a Adam, clara con \texttt{v1}, se reduce al aumentar los pesos. Hasta el checkpoint, Adam usa entre 4,4 y 11,3 veces más circuitos con \texttt{v1}, entre 1,3 y 2,5 veces más con \texttt{v1-param-pool} y prácticamente los mismos con \texttt{qibo} (entre 0,85 y 1,12 veces).
+\end{itemize}
+Las arquitecturas difieren en número de pesos (8, 12 y 42). Por eso la fase D compara los modelos tal como están definidos, pero no separa el efecto del pooling del de la capacidad del modelo.
 
 \section{Variabilidad entre semillas y particiones}
 \label{sec:variabilidad}
@@ -181,7 +222,7 @@ Para el hardware se ha preparado la ejecución de inferencia y de entrenamientos
   \item \textbf{Frente a la clase mayoritaria:} la QCNN la supera con claridad en todas las condiciones (tabla~\ref{tab:faseC}).
   \item \textbf{Frente a la regresión logística}, ajustada con las mismas cuatro características: la QCNN queda por debajo en ambos conjuntos de datos. La diferencia está entre $-0{,}026$ y $-0{,}084$ en Breast Cancer y entre $-0{,}07$ y $-0{,}18$ en Iris, y la logística es igual o mejor en casi todas las particiones (tabla~\ref{tab:gap}).
 \end{itemize}
-Este resultado se refiere a la arquitectura \texttt{v1}, que solo usa tres de las cuatro características.
+Este resultado se refiere a la arquitectura \texttt{v1}, que solo usa tres de las cuatro características. Con las arquitecturas corregidas, la diferencia se reduce: en Breast Cancer queda entre $-0{,}015$ y $-0{,}001$, y en Iris \texttt{qibo} con codificación angular iguala a la logística (sección~\ref{sec:faseD}).
 
 \begin{table}[htbp]
   \centering
@@ -203,9 +244,9 @@ La extensibilidad se apoya en los registros de algoritmos y nodos. Las dos arqui
 \section{Amenazas a la validez}
 \begin{itemize}
   \item \textbf{Tamaño:} los conjuntos de datos son pequeños (test de 15 muestras en Iris y 86 en Breast Cancer) y la QCNN es de cuatro qubits.
-  \item \textbf{Modelo:} la arquitectura evaluada (\texttt{v1}) solo usa tres características.
+  \item \textbf{Modelo:} las fases A--C evalúan \texttt{v1}, que solo usa tres características. La fase D compara las tres arquitecturas con dos optimizadores, pero no separa el efecto del pooling del número de pesos.
   \item \textbf{Preprocesado:} el PCA a cuatro componentes descarta información de Breast Cancer.
-  \item \textbf{Hiperparámetros:} se ajustaron en una partición que resultó favorable.
+  \item \textbf{Hiperparámetros:} se ajustaron en una partición que resultó favorable, y la tasa de Adam de \texttt{qibo} quedó en el borde de la rejilla.
   \item \textbf{Ejecución:} solo hay simulación, con un modelo de ruido simplificado.
   \item \textbf{Coste:} el número de pasos está limitado por el coste del parameter-shift.
 \end{itemize}

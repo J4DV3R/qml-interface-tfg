@@ -1,7 +1,11 @@
 \phantomsection
 \chapter*{Resumen}
 \addcontentsline{toc}{chapter}{Resumen}
-\pending{Redactar el resumen cuando estén cerrados el sistema de información, la plataforma, los modelos integrados y la evaluación final. Debe presentar problema, objetivo, solución, metodología, resultados principales y conclusiones, sin introducir información que no aparezca en la memoria.}
+Experimentar con aprendizaje automático cuántico exige muchas decisiones (datos, codificación, circuito, optimizador, shots, ruido y semillas), y sin una herramienta que las registre es difícil repetir un experimento o comparar dos de forma justa. Este trabajo diseña y desarrolla una plataforma modular para configurar, ejecutar, repetir y comparar experimentos de aprendizaje automático cuántico sobre Qibo, con una red neuronal convolucional cuántica (QCNN) de cuatro qubits como primer algoritmo.
+
+La plataforma separa un núcleo experimental en Python de una aplicación de escritorio basada en flujos de nodos y organizada con el patrón Modelo-Vista-Controlador. Integra preparación de datos sin fugas, varios optimizadores, ejecución exacta, con shots o con ruido, y la preparación para el hardware cuántico del Barcelona Supercomputing Center. La reproducibilidad se apoya en huellas de partición, semillas separadas, procedencia del código en cada resultado y pruebas automáticas.
+
+La QCNN se ha evaluado en simulación con protocolos pre-registrados, sobre varias particiones y con corrección por comparaciones múltiples. Un diagnóstico de la propia plataforma mostró que el circuito original ignoraba una característica. Las arquitecturas corregidas mejoran la accuracy de forma consistente y acercan la QCNN a la regresión logística, aunque no la superan. La plataforma cumple su objetivo como sistema de información; quedan pendientes los resultados en hardware real, un segundo algoritmo y una evaluación con usuarios.
 
 \noindent\textbf{Palabras clave:} aprendizaje automático cuántico, sistemas de información, Qibo, reproducibilidad, experimentación, QCNN.
 
@@ -9,6 +13,10 @@
 \phantomsection
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
-\pending{Preparar la versión inglesa del resumen después de validar la versión española.}
+Experimenting with quantum machine learning involves many choices (data, encoding, circuit, optimizer, shots, noise and seeds), and without a tool that records them it is hard to repeat an experiment or to compare two of them fairly. This project designs and builds a modular platform to configure, run, repeat and compare quantum machine learning experiments on Qibo, with a four-qubit quantum convolutional neural network (QCNN) as the first algorithm.
+
+The platform separates a Python experimental core from a desktop application based on node workflows and organised with the Model-View-Controller pattern. It provides leakage-free data preparation, several optimizers, exact, shot-based and noisy execution, and preparation for the quantum hardware of the Barcelona Supercomputing Center. Reproducibility relies on partition fingerprints, separate seeds, code provenance in every result and automated tests.
+
+The QCNN was evaluated in simulation with pre-registered protocols, over several data partitions and with multiple-comparison correction. A diagnostic built into the platform showed that the original circuit ignored one feature. The corrected architectures consistently improve accuracy and bring the QCNN close to logistic regression, without surpassing it. The platform meets its goal as an information system; results on real hardware, a second algorithm and a user study remain as future work.
 
 \noindent\textbf{Keywords:} quantum machine learning, information systems, Qibo, reproducibility, experimentation, QCNN.

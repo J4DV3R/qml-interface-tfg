@@ -1,11 +1,11 @@
 \chapter{Cierre del proyecto}
 
-Este capítulo resume el estado de la solución a 6 de diciembre de 2026. Cada afirmación usa las etiquetas del capítulo~1: \emph{implementado} (el código existe), \emph{validado} (una prueba concreta pasó sobre una revisión concreta) y \emph{evaluado} (un experimento con resultados persistidos y analizados).
+Este capítulo resume el estado de la solución a 13 de diciembre de 2026. Cada afirmación usa las etiquetas del capítulo~1: \emph{implementado} (el código existe), \emph{validado} (una prueba concreta pasó sobre una revisión concreta) y \emph{evaluado} (un experimento con resultados persistidos y analizados).
 
 \section{Estado final de la solución}
 \begin{itemize}
   \item \textbf{Núcleo experimental} (\texttt{src/}): implementado y validado. Tiene una única implementación en NumPy de los datos, la partición, las métricas y las referencias clásicas, y la comparten los scripts y la aplicación. La suite completa (212 pruebas) pasó el 28 de noviembre de 2026 en Python~3.14.3 y en Python~3.10.11.
-  \item \textbf{QCNN}: tres arquitecturas implementadas y validadas frente a Qibo (\texttt{v1}, \texttt{v1-param-pool} y \texttt{qibo}). La arquitectura \texttt{v1} está evaluada en simulación (fases A, B y C). La comparación de las tres (fase~D) está pre-registrada y en ejecución.
+  \item \textbf{QCNN}: tres arquitecturas implementadas y validadas frente a Qibo (\texttt{v1}, \texttt{v1-param-pool} y \texttt{qibo}). La arquitectura \texttt{v1} está evaluada en simulación (fases A, B y C), y las tres se han comparado en simulación con el protocolo de la fase C (fase~D).
   \item \textbf{Entrenamiento}: la línea variacional, que es la principal, está implementada, validada y evaluada en simulación. La ruta QGD está implementada y validada unitariamente; solo tiene perfiles exploratorios. El legado híbrido con PyTorch se conserva para reproducir los resultados iniciales.
   \item \textbf{Aplicación QML Workbench}: implementada y validada. Las 30 pruebas de \texttt{tests/test\_workbench.py}, que incluyen las fronteras MVC, pasan sobre la revisión \texttt{1519dbd}. Se distribuye también como ejecutable de Windows.
   \item \textbf{Preparación para hardware}: implementada y validada en simulación y con un Qililab simulado en memoria. No se ha ejecutado en el hardware del BSC desde este repositorio.
@@ -21,6 +21,7 @@ Este capítulo resume el estado de la solución a 6 de diciembre de 2026. Cada a
 Datos sin fugas (partición estratificada, preprocesado ajustado en train) & \texttt{tests/test\_datasets.py}: reproduce las 132 huellas de partición de las fases B y C. \\
 Circuitos QCNN y simuladores & \texttt{tests/test\_fast\_qcnn.py} y \texttt{tests/test\_qcnn\_architectures.py}: equivalencia con Qibo (error menor que $10^{-10}$) y cono de luz. \\
 Entrenamiento variacional (GD, Adam, SPSA, secuencial) & \texttt{tests/test\_variational\_training.py}; resultados de las fases A--C en \texttt{results/variational/}. \\
+Comparación de arquitecturas & Fase D en \texttt{results/variational/D-architectures/}: 1\,662 entrenamientos, análisis que rechaza diseños incompletos (\texttt{tests/test\_experiment\_clis.py}). \\
 Entrenamiento QGD & Pruebas de \texttt{test\_quantum\_*.py} y perfiles de \texttt{results/quantum-training/}. \\
 Aplicación de flujos de nodos & \texttt{tests/test\_workbench.py} (30 pruebas); un flujo configurado como la fase C reproduce su partición, su checkpoint y su accuracy de test. \\
 Estimación de tiempos & \texttt{tests/test\_runtime\_estimation.py}. \\
@@ -32,7 +33,6 @@ Análisis estadístico y figuras & \texttt{tests/test\_partition\_analysis.py} y
 
 \section{Funcionalidades parcialmente implementadas}
 \begin{itemize}
-  \item \textbf{Fase D.} El ajuste, los trabajos y parte de las ejecuciones están hechos. Faltan las ejecuciones restantes de la arquitectura \texttt{qibo}, que son las más costosas, y el análisis.
   \item \textbf{Ruta QGD.} No hay una evaluación de convergencia ni de rendimiento. Algunas configuraciones no mueven los pesos (el desplazamiento entero es cero para todos los códigos de gradiente), y la aceptación de la actualización modular frente al recorte propuesto sigue pendiente.
   \item \textbf{Ejecución en hardware.} El adaptador de Qililab, la transpilación y los trabajos Slurm existen, pero las topologías y las puertas nativas son supuestas y los parámetros de Slurm están por confirmar con el BSC. El piloto lanzado el 24 de noviembre no tiene resultados en el repositorio.
   \item \textbf{Usabilidad.} La aplicación no se ha evaluado con usuarios.
@@ -77,7 +77,7 @@ Análisis estadístico y figuras & \texttt{tests/test\_partition\_analysis.py} y
   \begin{itemize}
     \item Los conjuntos de datos son pequeños y la QCNN tiene cuatro qubits.
     \item Toda la evaluación es en simulación.
-    \item La arquitectura evaluada (\texttt{v1}) ignora una característica y queda por debajo de la regresión logística.
+    \item La QCNN no supera a la regresión logística. Con \texttt{v1}, que ignora una característica, queda claramente por debajo; con las arquitecturas corregidas la diferencia se reduce, y solo en Iris llega a igualarla.
   \end{itemize}
   \item \textbf{Técnicas.}
   \begin{itemize}
