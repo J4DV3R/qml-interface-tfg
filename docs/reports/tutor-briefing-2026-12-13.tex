@@ -1,0 +1,138 @@
+\documentclass[11pt,a4paper]{article}
+\input{report-preamble}
+\fancyhead[L]{\small\color{inkmuted}Resumen para la tutoría}
+\fancyhead[R]{\small\color{inkmuted}13 de diciembre de 2026}
+
+\title{\textbf{Resumen para la tutoría}\\[2pt]\large Fase D y estado de la memoria}
+\author{TFG «Plataforma para la experimentación con Quantum Machine Learning»}
+\date{13 de diciembre de 2026 · cambios desde la tutoría del 28 de noviembre\\
+\small \texttt{main} en \texttt{6b854e7} · Fuente: \ruta{docs/tutor-briefing-2026-12-13.md},
+secciones 47 y 48 de \ruta{docs/TFG-technical-log.md}}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+Estados: \estado{Propuesto} (solo en un plan), \estado{Implementado} (código sin evaluar),
+\estado{Validado} (prueba concreta superada) y \estado{Evaluado} (experimento con resultados persistidos y analizados).
+
+\section{En resumen}
+\begin{itemize}
+  \item \textbf{La fase D está \estado{Evaluado}.} Compara las tres arquitecturas con el protocolo de la fase C (1\,662 entrenamientos, en simulación exacta).
+  \begin{itemize}
+    \item Corregir la cancelación de CNOT de \texttt{v1} mejora la accuracy de forma consistente.
+    \item \texttt{qibo} apenas mejora a \texttt{v1-param-pool} y cuesta unas 4 veces más circuitos.
+    \item La QCNN se acerca mucho a la regresión logística en Breast Cancer, pero no la supera.
+  \end{itemize}
+  \item \textbf{La memoria tiene 100 páginas.} Ya están escritos:
+  \begin{itemize}
+    \item el estado del arte, con 32 referencias verificadas;
+    \item los diagramas y las capturas;
+    \item el cierre y el cronograma;
+    \item los resultados de la fase D;
+    \item las conclusiones;
+    \item el resumen y el abstract.
+  \end{itemize}
+  Quedan 6 marcadores, y casi todos dependen de información de la tutoría (sección~\ref{sec:preguntas}).
+\end{itemize}
+
+\section{Qué ha cambiado desde el 28 de noviembre}
+\begin{itemize}
+  \item \textbf{29-nov:} wiki de producto en GitHub, con 37 páginas y capturas.
+  \item \textbf{6-dic:} pre-registro de la fase D (\texttt{92be3ca}). En la memoria:
+  \begin{itemize}
+    \item bibliografía verificada, contexto y estado del arte;
+    \item 6 diagramas TikZ y capturas;
+    \item capítulo de cierre y cronograma real;
+    \item conclusiones sobre la plataforma.
+  \end{itemize}
+  \item \textbf{6--13-dic:} ejecución de la fase D. Dos apagados del equipo interrumpieron 20 invocaciones; se conservaron y se repitieron enteras, y los entrenamientos que habían llegado a escribirse son idénticos a los repetidos.
+  \item \textbf{13-dic:} análisis pre-registrado (\ruta{experiments/analyze\_architectures.py}), que se niega a analizar diseños incompletos. En la memoria: resultados de la fase D, conclusiones, resumen y abstract.
+\end{itemize}
+
+\section{Fase D: comparación de arquitecturas (\estado{Evaluado}, solo simulación)}
+\paragraph{Diseño (pre-registrado).}
+\begin{itemize}
+  \item \textbf{Datos:} las 10 particiones por dataset de la fase C, codificación angular y de fase, y 8 semillas de inicialización.
+  \item \textbf{Ejecución:} simulación exacta, con test evaluado una sola vez.
+  \item \textbf{Alcance reducido antes de ver resultados.} Con la rejilla completa de la fase C, \texttt{qibo} habría necesitado unas 76 h de CPU. Por eso hay dos bloques:
+  \begin{itemize}
+    \item principal: Adam con 100 pasos;
+    \item secundario: secuencial con patience 10.
+  \end{itemize}
+  \item \textbf{Tasa de Adam}, ajustada en validation y sin test: 0,2 para \texttt{v1-param-pool} y 0,8 para \texttt{qibo}. La de \texttt{qibo} quedó en el borde de la rejilla tras las dos ampliaciones permitidas.
+  \item \textbf{Análisis:} Wilcoxon sobre las 10 particiones, con Holm dentro de cada dataset y bloque (6 comparaciones).
+  \item \textbf{Comprobación:} \texttt{v1} reproduce exactamente la fase C.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \fittable{tables/tab_phaseD_summary.tex}
+  \caption{Fase D: accuracy de test (media $\pm$ desviación sobre 10 particiones), circuitos por entrenamiento con Adam y diferencia con la regresión logística.}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \fittable{tables/tab_phaseD_comparisons.tex}
+  \caption{Fase D: diferencias pareadas entre arquitecturas, con IC bootstrap sobre particiones y $p$ de Wilcoxon corregida por Holm.}
+\end{table}
+
+\paragraph{Lectura.}
+\begin{itemize}
+  \item \textbf{Corregir \texttt{v1} ayuda.} Las arquitecturas corregidas superan a \texttt{v1} en las 8 comparaciones con Adam, y 7 son significativas tras Holm.
+  \item \textbf{\texttt{qibo} frente a \texttt{v1-param-pool}:} solo hay diferencia significativa en Iris con codificación de fase (+0,070).
+  \item \textbf{Frente a la logística:} la diferencia en Breast Cancer pasa de $-0{,}026$/$-0{,}063$ con \texttt{v1} a entre $-0{,}015$ y $-0{,}001$. En Iris, \texttt{qibo} con codificación angular la iguala.
+  \item \textbf{Bloque secundario:} mismo patrón.
+  \item \textbf{Coste del secuencial (descriptivo):} su ventaja en circuitos se pierde con más pesos.
+\end{itemize}
+
+\paragraph{Límites.}
+\begin{itemize}
+  \item Las arquitecturas difieren en número de pesos (8, 12 y 42).
+  \item La tasa de \texttt{qibo} quedó en el borde de la rejilla.
+  \item Iris tiene 15 casos de test por partición.
+  \item Es solo simulación exacta.
+\end{itemize}
+
+\section{Estado de la memoria}
+\begin{itemize}
+  \item \textbf{Compilación:} 100 páginas, sin errores ni referencias sin resolver.
+  \item \textbf{Resultados:} se insertan desde tablas generadas a partir de los JSON.
+  \item \textbf{Marcadores pendientes:} 6, en 5 temas:
+  \begin{itemize}
+    \item la planificación inicial y su comparación con el cronograma real (capítulos 3 y 8);
+    \item los resultados en hardware real;
+    \item la evaluación de usabilidad;
+    \item el entorno de MareNostrum5 (anexo A);
+    \item la revisión final del glosario.
+  \end{itemize}
+\end{itemize}
+
+\section{Qué necesito de la tutoría}
+\label{sec:preguntas}
+\begin{enumerate}
+  \item \textbf{Siguiente algoritmo QML.} ¿Se implementa uno antes del depósito, para demostrar la extensibilidad con un segundo algoritmo, o queda como trabajo futuro? Si se implementa, ¿cuál?
+  \item \textbf{Hardware real.}
+  \begin{itemize}
+    \item ¿Hay resultados del piloto del 24-nov? Para registrarlos hacen falta los counts, la runcard sin credenciales, el comando, la revisión del código y la calibración de lectura.
+    \item ¿Qué alcance tendrá el BSC en la memoria?
+  \end{itemize}
+  \item \textbf{Fechas} de depósito y defensa.
+  \item \textbf{Planificación inicial} del proyecto, para comparar lo planificado con lo real en los capítulos 3 y 8.
+  \item \textbf{Usabilidad.} ¿Se espera un estudio con usuarios? Si es así, ¿con cuántas personas y qué tareas?
+  \item \textbf{Resultados oficiales de la memoria.} Propuesta:
+  \begin{itemize}
+    \item la fase C como resultado de los optimizadores;
+    \item la fase D como resultado de las arquitecturas;
+    \item ambas en simulación, con A y B como antecedentes.
+  \end{itemize}
+  \item \textbf{QGD.} Confirmar que basta con presentarlo como opción implementada, con la actualización modular documentada como desviación del plan inicial.
+  \item \textbf{Opcional: ampliar la fase D}, solo si hay tiempo y se considera útil para la memoria:
+  \begin{itemize}
+    \item ampliar el ajuste de \texttt{qibo};
+    \item repetir con shots y ruido las arquitecturas corregidas;
+    \item separar pooling y número de pesos.
+  \end{itemize}
+\end{enumerate}
+
+\end{document}

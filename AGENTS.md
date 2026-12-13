@@ -294,6 +294,8 @@ JSON de resultados y su configuración.
   20, 24 y 27 de noviembre); su versión PDF está en `docs/reports/`.
 - `docs/tutor-briefing-2026-11-28.md`: cambios desde la tutoría del 24-nov y
   decisiones tomadas (línea variacional principal, QGD opcional, fase D).
+- `docs/tutor-briefing-2026-12-13.md` (y su PDF en `docs/reports/`): fase D
+  evaluada, estado de la memoria y preguntas abiertas para la tutoría.
 - **Wiki de producto:** vive en la wiki de GitHub
   (https://github.com/J4DV3R/qml-interface-tfg/wiki; repositorio
   `qml-interface-tfg.wiki.git`), no en este repositorio. `Home`, `_Sidebar` y
