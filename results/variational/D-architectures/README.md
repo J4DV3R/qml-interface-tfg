@@ -80,7 +80,7 @@ Los archivos de trabajos se generan con `experiments/make_variational_jobs.py`, 
 - **Número de parámetros:** las arquitecturas difieren en él (8, 12 y 42), y por eso también en su capacidad y en su coste. Esta fase compara los modelos tal como están definidos; no aísla el efecto del pooling del efecto del número de parámetros.
 - **Potencia estadística:** Wilcoxon con n = 10 tiene una p mínima de 0,002.
 
-## Registro de ejecución (escrito durante la ejecución)
+## Registro de ejecución (escrito durante y después de la ejecución)
 
 ### Ajuste de Adam: resultado y selección
 
@@ -115,3 +115,67 @@ El pre-registro se confirmó en `92be3ca`. Mientras se ejecutaba la fase se conf
 ### Reproducibilidad de `v1`
 
 La invocación `reproduce-v1/breast-cancer/ds1/adam-angle/` (8 entrenamientos) coincide exactamente con la de la fase C en historial, pesos, checkpoint y test. La única diferencia es el campo nuevo `condition.architecture = "v1"`, que la fase C no registraba.
+
+### Interrupciones y repeticiones
+
+- **6 de diciembre, 22:50:** el apagado del equipo cortó la ejecución de `qibo`. Doce invocaciones quedaron con el manifiesto en `started` (8 del bloque principal y 4 del secundario, con 11 entrenamientos ya escritos), y 104 logs quedaron sin `EXIT_CODE=0`: 102 con códigos de terminación forzada (`0x40010004`) o de fallo al apagarse (`0xC000026B`), y 2 sin código.
+- **12 de diciembre, 23:55:** la ejecución se paró a propósito antes de apagar. Quedaron 8 invocaciones a medias (5 del bloque principal y 3 del secundario, con 18 entrenamientos escritos) y sus 8 logs.
+- **Tratamiento:** nada se borró. Las carpetas y los logs se movieron a `interrupted-2026-12-06/` e `interrupted-2026-12-12/` con la misma ruta relativa. Esas invocaciones se repitieron enteras con el mismo comando el 12 y el 13 de diciembre. El análisis solo lee `primary-adam/` y `secondary-sequential-p10/`. Lo que se repitió es todo lo que no había terminado, sin mirar resultados, así que la repetición no selecciona nada.
+- **Comprobación:** los 29 entrenamientos que llegaron a escribirse dentro de invocaciones interrumpidas son idénticos a los repetidos, salvo en los campos de tiempo y procedencia.
+- **Lanzadores:** `tools/run_jobs.py` (orden directo) y `tools/run_jobs_rev.py` (orden inverso) saltan las invocaciones que ya tienen manifiesto, y el inverso también las que ya tienen carpeta o log. Sus salidas están en `logs/drivers/`. `tools/tuning_summary.py` genera la tabla del ajuste.
+- **Estado final:** los 494 manifiestos de la fase D fuera de las carpetas de interrupciones están en `completed` (ajuste, reproducibilidad y los dos bloques), y sus 494 logs terminan con `EXIT_CODE=0`.
+
+## Resultados (evaluado, 13 de diciembre de 2026)
+
+**Fuente:** `analysis.md` y `analysis.json`, generados por `experiments/analyze_architectures.py` desde los JSON:
+
+```
+python experiments/analyze_architectures.py results/variational/C-partitions results/variational/D-architectures/primary-adam results/variational/D-architectures/secondary-sequential-p10 --phase-c results/variational/C-partitions --output results/variational/D-architectures/analysis.md --json results/variational/D-architectures/analysis.json
+```
+
+El script se niega a analizar si falta algún entrenamiento o si alguna invocación no terminó. Las cifras siguientes se copian de `analysis.md`, que manda en caso de duda.
+
+### Comprobaciones
+
+- **Diseño completo:** en los dos bloques, 3 arquitecturas × 2 datasets × 2 codificaciones × 10 particiones × 8 semillas.
+- **Particiones:** las 20 tienen la misma huella en todas las arquitecturas.
+- **Coherencia con la fase C:** el `v1` secuencial con P = 10 coincide con la patience reconstruida de la fase C (320 entrenamientos, 0 discrepancias).
+
+### Análisis principal (Adam, 100 pasos)
+
+- **Corregir la cancelación mejora el modelo.** `v1-param-pool` y `qibo` superan a `v1` en las 8 comparaciones con `v1`, y 7 siguen siendo significativas tras Holm. La excepción es `v1-param-pool` − `v1` en Iris con codificación de fase (+0,069; p de Holm 0,062).
+  - Breast Cancer, fase: +0,057 (`v1-param-pool`) y +0,063 (`qibo`), con las 10 particiones a favor.
+  - Breast Cancer, angular: +0,011 y +0,016.
+  - Iris, angular: +0,095 y +0,097.
+- **`qibo` frente a `v1-param-pool`:**
+  - Sin diferencia significativa en Breast Cancer (+0,005 y +0,006) ni en Iris con codificación angular (+0,002).
+  - Solo en Iris con codificación de fase gana `qibo`: +0,070, IC95 % [+0,042, +0,103], 10 particiones de 10, p de Holm 0,012.
+- **Codificación:** con las arquitecturas corregidas, la codificación de fase deja de estar por detrás de la angular en Breast Cancer (0,931 y 0,937 frente a 0,923 y 0,927). En `v1` sí estaba por detrás. Es una observación descriptiva, no un contraste pre-registrado.
+- **Frente a la regresión logística:** la diferencia se reduce de −0,026/−0,063 (`v1`) a entre −0,015 y −0,001 en Breast Cancer. Dos IC95 % incluyen el 0: `v1-param-pool` con fase (−0,007) y `qibo` con fase (−0,001, 5 de 10 particiones alcanzan la logística). En Iris, `qibo` con codificación angular iguala a la logística en las 10 particiones (accuracy 1,000) y `v1-param-pool` con codificación angular en 9.
+- **Coste:**
+  - `qibo` consume unas 4 veces más circuitos por entrenamiento que `v1-param-pool` (8 159 000 frente a 2 029 800 en Breast Cancer).
+  - Tarda unas 17 veces más en tiempo de pared (≈1 900 s frente a ≈110 s por entrenamiento en Breast Cancer, con la máquina cargada).
+
+### Análisis secundario (secuencial, patience 10)
+
+- **Mismo patrón que el principal:**
+  - Las comparaciones con `v1` favorecen a las arquitecturas corregidas.
+  - `qibo` − `v1-param-pool` no difiere en Breast Cancer (+0,006 y −0,000).
+  - Solo es significativa en Iris con codificación de fase (+0,051, p de Holm 0,031).
+  - Una comparación con `v1` no sobrevive a Holm: `v1-param-pool` − `v1` en Breast Cancer angular (+0,012; p de Holm 0,076).
+- **Coste (descriptivo):** la ventaja del secuencial sobre Adam en circuitos, robusta en `v1` (fase C), se reduce con más pesos.
+  - Hasta el checkpoint, Adam usa entre 4,4 y 11,3 veces más circuitos que el secuencial con `v1`, entre 1,3 y 2,5 con `v1-param-pool` y entre 0,85 y 1,12 con `qibo`.
+  - El secuencial recorre todos los pesos en cada paso, y con 42 pesos para más tarde (63-83 pasos de media frente a 14-19 con `v1`).
+  - No es un contraste pre-registrado.
+
+### Lectura y límites
+
+- **Lo que la evidencia sostiene:**
+  - La cancelación de `v1` le cuesta accuracy.
+  - Un pooling parametrizado con 12 pesos recupera casi toda la diferencia.
+  - El ansatz de Qibo, con 42 pesos y unas 4 veces más circuitos, solo añade una mejora significativa en Iris con codificación de fase.
+- **Límites:**
+  - Las arquitecturas difieren en número de parámetros, por lo que no se separa el efecto del pooling del de la capacidad.
+  - La tasa de `qibo` quedó en el borde de la rejilla de ajuste.
+  - Iris tiene 15 casos de test por partición.
+  - Es solo simulación exacta.

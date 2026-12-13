@@ -1609,3 +1609,63 @@ Resumen para la tutoría: `docs/tutor-briefing-2026-11-28.md`.
 **Actualización (29-nov, wiki completa):** se escriben las 37 páginas de la wiki de GitHub (commits `fa22187`–`8f689ba` y siguiente del repositorio `qml-interface-tfg.wiki.git`), con 7 capturas en `images/`. Contenido verificado contra el código: parámetros y valores por defecto de los nodos, argumentos de los scripts, esquemas JSON, contrato de backend, reglas MVC y transpilación. Un script de comprobación confirmó que no hay enlaces internos rotos, anclas inexistentes, imágenes ausentes ni páginas huérfanas; en la web se comprobó que las tablas, las fórmulas y las imágenes se muestran.
 - **Hallazgo (no determinismo del checkpoint entre versiones de NumPy).** Con la plantilla de ejemplo, el paso elegido como checkpoint es el 13 en un entorno y el 15 en otro, con métricas idénticas: varias pérdidas de validación difieren en torno a 1e-16 y el desempate cambia. No se modifica el código, para conservar la reproducibilidad de las fases A-C; se documenta en las páginas Reproducibilidad y Preguntas frecuentes.
 - **Pendiente detectado para la wiki o el producto.** La URL de clonado y la descarga del ejecutable siguen como marcadores en Instalación. El comportamiento de SmartScreen con el ejecutable no firmado no se ha comprobado. Faltan resultados de hardware real, la evaluación de usabilidad y el siguiente modelo. Algunos textos de ayuda de la aplicación citan el historial del TFG («log técnico, sección 37», «Fase A: …», «fases A-C») en `src/workbench/model/algorithms/qcnn.py`; convendría reformularlos para el producto.
+
+## 47. Memoria: bibliografía, diagramas, cierre y cronograma (6 de diciembre de 2026)
+
+**Estado: redactado y compilado en una copia de trabajo (88 páginas). Commits `e2690d4` y `c65ec3b`–`0d0abbb`.**
+
+- **Textos de ayuda de la Workbench** (`e2690d4`): `src/workbench/model/algorithms/qcnn.py` deja de citar el historial del TFG (pendiente anotado en la sección 46).
+- **Bibliografía** (`c65ec3b`): `memory/bibliography.bib` tiene 32 entradas con autores, título, año, venue y DOI o URL comprobados en las fuentes. Se redactan con citas el contexto (capítulo 1) y el estado del arte (capítulo 2). Las claves citadas coinciden con las del `.bib` y BibTeX no da avisos.
+- **Diagramas TikZ** (`64266f4`), en `memory/figures/diagrams/`: casos de uso, arquitectura, componentes, secuencia, modelo de datos y despliegue. Los estilos comunes están en `preamble.tex`.
+- **Capturas** (`1519dbd`): seis capturas de la wiki en el manual de usuario (anexo B).
+- **Capítulo 9, cierre del proyecto** (`8e6c03f`): estado, tabla de funcionalidad y evidencia, trabajo parcial y planificado, objetivos, limitaciones, reproducibilidad y extensibilidad.
+- **Cronograma real** (`42c67d1`): diagrama de Gantt reconstruido con este log y el historial de Git. La comparación con la planificación inicial sigue pendiente, porque el repositorio no la conserva.
+- **Conclusiones** (`0d0abbb`): conclusiones sobre la plataforma, trabajo futuro y 13 términos nuevos en el glosario. Las conclusiones generales y sobre la QCNN esperaban a la fase D.
+
+## 48. Fase D: comparación de las tres arquitecturas (6–13 de diciembre de 2026)
+
+**Estado: evaluado (simulación exacta). Pre-registro en `92be3ca`; resultados en `7f32c90`, `e8e32cd` y `68f4a4e`; análisis en `9fe5a4e`.**
+
+**Diseño.** Pre-registrado en `results/variational/D-architectures/README.md` antes de ejecutar nada. Repite el protocolo de la fase C con `v1`, `v1-param-pool` y `qibo`:
+- datasets: Breast Cancer e Iris, 10 particiones cada uno;
+- 2 codificaciones;
+- 8 semillas de inicialización;
+- simulación exacta;
+- dos bloques: principal (Adam, 100 pasos) y secundario (secuencial, patience 10).
+
+Para que `qibo` (unas 76 h de CPU con la rejilla completa de la fase C) fuera asumible, el alcance se redujo a esos dos optimizadores antes de ver resultados. `v1` con Adam reutiliza la fase C.
+
+**Ajuste de Adam (sin test, partición 42).** `v1-param-pool` se queda con 0,2, un óptimo interior. `qibo` se queda con 0,8 tras las dos ampliaciones permitidas, aún en el borde de la rejilla.
+
+**Ejecución:**
+- 1 662 entrenamientos nuevos: 54 de ajuste, 8 de reproducibilidad y 1 600 de los dos bloques, con procesos de un hilo en paralelo.
+- `v1` reproduce exactamente la fase C: una invocación de 8 entrenamientos y los 320 entrenamientos secuenciales frente a la patience reconstruida.
+- Dos apagados del equipo (6 y 12 de diciembre) dejaron 20 invocaciones a medias. Se conservan en `interrupted-2026-12-06/` e `interrupted-2026-12-12/` y se repitieron enteras. Los 29 entrenamientos que habían llegado a escribirse son idénticos a los repetidos.
+- El código de `src/`, `experiments/` y `tests/` no cambió durante la ejecución: los commits intermedios solo tocaron `memory/` y documentación.
+
+**Análisis.** `experiments/analyze_architectures.py` hace:
+- Wilcoxon sobre las 10 particiones;
+- Holm sobre las 6 comparaciones de cada dataset y bloque;
+- IC bootstrap;
+- comparación con las referencias clásicas por partición;
+- comprobación de huellas y de la coherencia con la fase C.
+
+Se niega a analizar si falta algún entrenamiento o si alguna invocación no terminó; `tests/test_experiment_clis.py` lo comprueba. Las salidas son `analysis.md` y `analysis.json`.
+
+**Resultados (bloque principal; el secundario sigue el mismo patrón):**
+- **La cancelación de `v1` le cuesta accuracy.**
+  - `v1-param-pool` y `qibo` superan a `v1` en las 8 comparaciones; 7 son significativas tras Holm.
+  - En Breast Cancer con codificación de fase: +0,057 y +0,063, con las 10 particiones a favor.
+  - En Iris con codificación angular: +0,095 y +0,097.
+- **`qibo` frente a `v1-param-pool`:**
+  - No difiere en Breast Cancer (+0,005 y +0,006) ni en Iris con codificación angular.
+  - Solo gana en Iris con codificación de fase (+0,070, p de Holm 0,012).
+  - Consume unas 4 veces más circuitos y unas 17 veces más tiempo de pared.
+- **Frente a la regresión logística**, la diferencia en Breast Cancer baja de −0,026/−0,063 (`v1`) a entre −0,015 y −0,001. Con `qibo` y codificación de fase es −0,001, con IC95 % [−0,008, +0,007]. En Iris, `qibo` con codificación angular iguala a la logística en las 10 particiones.
+- **Coste del secuencial (descriptivo, no pre-registrado):** su ventaja en circuitos frente a Adam se reduce al aumentar los pesos.
+  - Hasta el checkpoint, Adam usa entre 4,4 y 11,3 veces más circuitos con `v1`, entre 1,3 y 2,5 con `v1-param-pool` y entre 0,85 y 1,12 con `qibo`.
+- **Límites:**
+  - Las arquitecturas difieren en número de parámetros (8, 12 y 42).
+  - La tasa de `qibo` quedó en el borde de la rejilla.
+  - Iris tiene 15 casos de test por partición.
+  - Es solo simulación exacta, sin shots, ruido ni QPU.

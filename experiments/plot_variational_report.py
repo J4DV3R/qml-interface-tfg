@@ -576,9 +576,80 @@ def table_patience(patience: int = 10) -> str:
     return "\n".join(lines)
 
 
+ARCHITECTURES = ("v1", "v1-param-pool", "qibo")
+
+
+def phase_d():
+    return load(RESULTS / "D-architectures" / "analysis.json")["blocks"]
+
+
+def short_dataset(ds: str) -> str:
+    return DS_LABEL[ds].split(" (")[0].split(" setosa")[0]
+
+
+def table_phase_d_summary() -> str:
+    blocks = phase_d()
+    summary = {(b, s["dataset"], s["encoding"], s["architecture"]): s
+               for b, block in blocks.items() for s in block["summaries"]}
+    gap = {(g["dataset"], g["encoding"], g["architecture"]): g for g in blocks["primary"]["baselines"]}
+    lines = [r"\begin{tabular}{lllrrrrr}", r"\toprule",
+             r"Dataset & Cod. & Arquitectura & Accuracy Adam & Accuracy secuencial & Circuitos Adam & "
+             r"QCNN $-$ logística (Adam) [IC95\,\%] & Part. $\geq$ log. \\", r"\midrule"]
+    for ds in DATASETS:
+        for enc in ENCODINGS:
+            for arch in ARCHITECTURES:
+                adam = summary[("primary", ds, enc, arch)]
+                seq = summary[("secondary", ds, enc, arch)]
+                g = gap[(ds, enc, arch)]
+                label = short_dataset(ds) if (enc, arch) == ("angle", "v1") else ""
+                lines.append(
+                    f"{label} & {ENC_LABEL[enc] if arch == 'v1' else ''} & \\texttt{{{arch}}} & "
+                    f"{num(adam['test_accuracy']['mean'])} $\\pm$ {num(adam['test_accuracy']['sd'])} & "
+                    f"{num(seq['test_accuracy']['mean'])} $\\pm$ {num(seq['test_accuracy']['sd'])} & "
+                    f"{integer(adam['optimization_circuits_total']['mean'])} & "
+                    f"{num(g['gap_vs_logistic']['mean'], 3, True)} {ci(g['gap_vs_logistic'])} & "
+                    f"{g['partitions_reaching_logistic']}/{g['gap_vs_logistic']['n']} \\\\")
+            lines.append(r"\addlinespace")
+        logistic = next(g for key, g in gap.items() if key[0] == ds)["logistic"]
+        lines.append(f" & \\multicolumn{{2}}{{l}}{{\\emph{{Logística}}}} & {num(logistic['mean'])} "
+                     f"$\\pm$ {num(logistic['sd'])} & & & & \\\\")
+        if ds != DATASETS[-1]:
+            lines.append(r"\midrule")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    return "\n".join(lines)
+
+
+def table_phase_d_comparisons() -> str:
+    blocks = phase_d()
+    rows = {b: {(c["dataset"], c["encoding"], c["left"], c["right"]): c["metrics"]["test_accuracy"]
+                for c in block["comparisons"]} for b, block in blocks.items()}
+    lines = [r"\begin{tabular}{lllrrrr}", r"\toprule",
+             r" & & & \multicolumn{2}{c}{Adam, 100 pasos} & \multicolumn{2}{c}{Secuencial, patience 10} \\",
+             r"\cmidrule(lr){4-5}\cmidrule(lr){6-7}",
+             r"Dataset & Cod. & Comparación & $\Delta$ accuracy [IC95\,\%] & Holm $p$ & "
+             r"$\Delta$ accuracy [IC95\,\%] & Holm $p$ \\", r"\midrule"]
+    pairs = (("v1-param-pool", "v1"), ("qibo", "v1"), ("qibo", "v1-param-pool"))
+    for ds in DATASETS:
+        for enc in ENCODINGS:
+            for left, right in pairs:
+                cells = []
+                for block in ("primary", "secondary"):
+                    m = rows[block][(ds, enc, left, right)]
+                    cells.append(f"{num(m['mean'], 3, True)} {ci(m)} & {pvalue(m['holm_p'])}")
+                label = short_dataset(ds) if (enc, left, right) == ("angle", "v1-param-pool", "v1") else ""
+                lines.append(f"{label} & {ENC_LABEL[enc] if right == 'v1' and left == 'v1-param-pool' else ''} & "
+                             f"\\texttt{{{left}}} $-$ \\texttt{{{right}}} & " + " & ".join(cells) + r" \\")
+            lines.append(r"\addlinespace")
+        if ds != DATASETS[-1]:
+            lines.append(r"\midrule")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    return "\n".join(lines)
+
+
 TABLES = {"tab_phaseB_accuracy": table_phase_b, "tab_phaseC_summary": table_phase_c,
           "tab_phaseC_gap_logistic": table_gap, "tab_phaseC_observations": table_observations,
-          "tab_phaseC_patience10": table_patience}
+          "tab_phaseC_patience10": table_patience, "tab_phaseD_summary": table_phase_d_summary,
+          "tab_phaseD_comparisons": table_phase_d_comparisons}
 
 
 def main() -> None:

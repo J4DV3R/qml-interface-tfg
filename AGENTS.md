@@ -32,8 +32,8 @@ reunión, una validación ni un resultado.
   `docs/tutor-briefing-2026-11-28.md`):** la línea de entrenamiento
   principal es la **variacional**; QGD **no** es la principal y se conserva
   como opción de la plataforma. El requisito de «no híbrido» se refería a QGD
-  y queda resuelto. Se **compararán las tres arquitecturas** (fase D, diseño
-  pendiente de pre-registro). El alcance en el BSC se concretará con las
+  y queda resuelto. Se **comparan las tres arquitecturas** (fase D,
+  pre-registrada el 6-dic y evaluada el 13-dic; sección 48 del log). El alcance en el BSC se concretará con las
   ejecuciones. El siguiente algoritmo QML está por decidir. El piloto en
   hardware real se lanzó el 24-nov; sus resultados no están en el repositorio.
 - **Legado híbrido (implementado y evaluado históricamente):** Qibo construye y
@@ -86,17 +86,22 @@ reunión, una validación ni un resultado.
   gradiente). Afecta a todas las rutas. Los resultados siguen siendo válidos
   para este circuito; corregirlo cambia el modelo y es una decisión pendiente
   de la tutoría. Evidencia: `results/diagnostics/light-cone/`.
-- **Arquitecturas alternativas (26-nov, sección 40 del log; implementadas y
-  validadas unitariamente, no evaluadas):** `src/qcnn_architectures.py` añade
+- **Arquitecturas alternativas (26-nov, sección 40 del log; implementadas,
+  validadas unitariamente y evaluadas en simulación en la fase D):** `src/qcnn_architectures.py` añade
   `v1-param-pool` (pooling parametrizado `RY(a) RY(b) CNOT RY(-a)`, 12 pesos;
   las 4 características y los 12 pesos influyen) y `qibo` (ansatz de
   `qibo.models.QuantumCNN`, 42 pesos, sin sesgo y con nuestra codificación; 2
   pesos sin efecto). `v1` se conserva intacto para reproducir A-C. Evidencia:
   `results/diagnostics/light-cone-v1-param-pool/` y `light-cone-qibo/`. La
   comparación de las tres arquitecturas con el protocolo de la fase C está
-  **decidida** (28-nov) y el código está preparado (`--architecture` en el
-  benchmark, los jobs, la inferencia en hardware y el coste); falta su
-  pre-registro y ejecución (fase D).
+  **evaluada** (fase D, sección 48 del log, `results/variational/D-architectures/`):
+  pre-registro en `92be3ca`; Adam 100 pasos y secuencial patience 10, 10
+  particiones por dataset, 8 semillas, exacto. Con Adam, `v1-param-pool` y
+  `qibo` superan a `v1` (7 de 8 comparaciones significativas tras Holm);
+  `qibo` solo mejora a `v1-param-pool` en Iris con fase (+0,070), con ~4 veces
+  más circuitos; en Breast Cancer la diferencia con la logística baja a entre
+  −0,015 y −0,001. Las arquitecturas difieren en número de pesos (8, 12, 42) y
+  la tasa de `qibo` quedó en el borde de la rejilla. Solo simulación.
 - **Ruido corregido:** desde el 12 de noviembre de 2026 el ruido por defecto
   es un canal local exacto (matriz de densidad, `PauliNoiseChannel`) con
   shots independientes. Los JSON M5/screens se generaron con el modo
@@ -213,6 +218,10 @@ JSON de resultados y su configuración.
 - `experiments/analyze_partitions.py`: análisis por partición de la fase C
   (Holm, baselines por partición, observaciones O1-O4 y patience reconstruida
   del historial, con reevaluación exacta del test una vez por regla).
+- `experiments/analyze_architectures.py`: análisis pre-registrado de la fase D
+  (Wilcoxon por partición, Holm por dataset y bloque, referencias clásicas,
+  coste, huellas y coherencia con la fase C); se niega a analizar diseños
+  incompletos o invocaciones sin terminar.
 - `experiments/diagnose_light_cone.py`: qué características, pesos y
   apariciones influyen en la salida (cono de luz); salida en
   `results/diagnostics/light-cone/` (v1) y, con `--architecture`, en
@@ -303,7 +312,7 @@ JSON de resultados y su configuración.
   (`pilot-execution.md`) y datos técnicos para la solicitud RES
   (`cost-estimates.md/json`, generados).
 - `memory/`: memoria LaTeX modular; `main.tex`, `preamble.tex`, capítulos,
-  anexos y `bibliography.bib` (todavía sin referencias verificadas).
+  anexos y `bibliography.bib` (32 referencias verificadas, 6-dic).
 
 ## 5. Orquestación de agentes
 
@@ -495,8 +504,8 @@ TFG en cada mensaje.
 - La salida de la QCNN actual ignora la característica x3 y los pesos w1-w3 de
   la capa 2 por la cancelación de CNOT entre convolución y pooling (sección 37
   del log). No presentar el modelo como si usara las 4 características. Las
-  arquitecturas `v1-param-pool` y `qibo` no tienen esa limitación, pero aún no
-  se han evaluado.
+  arquitecturas `v1-param-pool` y `qibo` no tienen esa limitación y se
+  evaluaron en simulación en la fase D (sección 48 del log).
 - El parameter-shift vuelve a ejecutar el circuito por cada aparición de puerta
   parametrizada; es el principal cuello de botella.
 - La clasificación implementada es binaria; no hay multiclase ni minibatches.
@@ -538,6 +547,7 @@ TFG en cada mensaje.
   árbol actual; no se encontraron usos internos. La ruptura se documenta como
   intencionada y no se restaura en esta revisión; debe usarse
   `load_binary_iris_splits()`.
-- La memoria contiene marcadores pendientes (31 a 28-nov: estado del arte,
-  cierre, conclusiones, resultados futuros) y la bibliografía aún no tiene
-  referencias verificadas.
+- La memoria contiene 6 marcadores pendientes a 13-dic: planificación inicial
+  (capítulos 3 y 8), resultados en hardware real, evaluación de usabilidad,
+  entorno de MareNostrum5 (anexo A) y revisión final del glosario. La
+  bibliografía tiene 32 referencias verificadas.
