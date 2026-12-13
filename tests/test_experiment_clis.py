@@ -55,6 +55,28 @@ class DerivedReportTests(unittest.TestCase):
                 committed = (ROOT / "docs" / "reports" / "tables" / f"{name}.tex").read_text(encoding="utf-8")
                 self.assertEqual(committed.replace("\r\n", "\n"), header + builder() + "\n")
 
+    def test_architecture_analysis_refuses_incomplete_or_unfinished_designs(self):
+        import shutil
+
+        from experiments.analyze_architectures import main
+
+        source = ROOT / "results" / "variational" / "D-architectures" / "primary-adam" / "qibo"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "runs"
+            for cell in ("init19/iris/ds1/adam-angle", "init23/iris/ds1/adam-angle", "init19/iris/ds1/adam-phase"):
+                shutil.copytree(source / cell, root / cell)
+            out = ["--output", str(Path(tmp) / "a.md"), "--json", str(Path(tmp) / "a.json")]
+            with self.assertRaisesRegex(SystemExit, "missing runs per cell: primary/qibo/iris/phase: 1"):
+                main([str(root), *out])
+            shutil.copytree(source / "init23/iris/ds1/adam-phase", root / "init23/iris/ds1/adam-phase")
+            manifest = root / "init23/iris/ds1/adam-phase/manifest.json"
+            payload = json.loads(manifest.read_text(encoding="utf-8"))
+            payload["status"] = "started"
+            manifest.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "unfinished invocations"):
+                main([str(root), *out])
+            self.assertFalse((Path(tmp) / "a.md").exists())
+
     def test_light_cone_diagnostic_finds_the_v1_cancellation(self):
         from experiments.diagnose_light_cone import main
 
